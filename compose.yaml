@@ -174,9 +174,8 @@ networks:
     driver: bridge
 
 volumes:
-  static_volume:
-  media_volume:
   postgres_data:
+  static_volume:
   minio_data:
   seed-data:
   redis_data:

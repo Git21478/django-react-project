@@ -48,7 +48,7 @@ MEDIA_ROOT = "/app/media"
 CACHES = {
     "default": {
         "BACKEND": "django_redis.cache.RedisCache",
-        "LOCATION": os.getenv("REDIS_LOCATION", None),
+        "LOCATION": os.getenv("REDIS_LOCATION_DEFAULT", None),
         "OPTIONS": {
             "CLIENT_CLASS": "django_redis.client.DefaultClient",
             "PASSWORD": os.getenv("REDIS_PASSWORD", None),
@@ -58,15 +58,15 @@ CACHES = {
             "MAX_CONNECTIONS": 1000,
             "CONNECTION_POOL_CLASS": "redis.BlockingConnectionPool",
             "CONNECTION_POOL_CLASS_KWARGS": {
-                "max_connections": os.getenv("REDIS_MAX_CONNECTIONS", 100),
-                "timeout": os.getenv("REDIS_SOCKET_TIMEOUT", 10),
+                "max_connections": int(os.getenv("REDIS_MAX_CONNECTIONS", "100")),
+                "timeout": int(os.getenv("REDIS_SOCKET_TIMEOUT", "10")),
             }
         }
     },
 
     "sessions": {
         "BACKEND": "django_redis.cache.RedisCache",
-        "LOCATION": os.getenv("REDIS_LOCATION", None),
+        "LOCATION": os.getenv("REDIS_LOCATION_SESSIONS", None),
         "OPTIONS": {
             "CLIENT_CLASS": "django_redis.client.DefaultClient",
             "PASSWORD": os.getenv("REDIS_PASSWORD", None),
@@ -76,8 +76,8 @@ CACHES = {
             "MAX_CONNECTIONS": 1000,
             "CONNECTION_POOL_CLASS": "redis.BlockingConnectionPool",
             "CONNECTION_POOL_CLASS_KWARGS": {
-                "max_connections": os.getenv("REDIS_MAX_CONNECTIONS", 100),
-                "timeout": os.getenv("REDIS_SOCKET_TIMEOUT", 10),
+                "max_connections": int(os.getenv("REDIS_MAX_CONNECTIONS", "100")),
+                "timeout": int(os.getenv("REDIS_SOCKET_TIMEOUT", "10")),
             }
         }
     }

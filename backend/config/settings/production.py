@@ -38,8 +38,10 @@ STORAGES = {
     },
 }
 
+AWS_S3_CUSTOM_DOMAIN = os.getenv("DOMAIN_NAME", "djangostore.ru")
 AWS_DEFAULT_ACL = None
 AWS_QUERYSTRING_AUTH = False
+AWS_LOCATION = "media"
 
 MEDIA_URL = "/media/"
 MEDIA_ROOT = "/app/media"

@@ -109,7 +109,8 @@ server {
 
     location ~ ^/internal-s3/(?<s3_path>.*)$ {
         internal;
-        proxy_pass https://yandexcloud.net;
+        resolver 127.0.0.11 valid=30s ipv6=off;
+        proxy_pass https://storage.yandexcloud.net;
         proxy_set_header Host storage.yandexcloud.net;
         proxy_pass_request_headers off;
 

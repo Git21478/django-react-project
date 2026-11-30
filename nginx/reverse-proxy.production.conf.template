@@ -107,10 +107,10 @@ server {
         proxy_read_timeout 300s;
     }
 
-    location ~ ^/internal-s3/(?<s3_path>.*)$ {
+    location /internal-s3/ {
         internal;
         resolver 127.0.0.11 valid=30s ipv6=off;
-        proxy_pass https://storage.yandexcloud.net;
+        proxy_pass https://storage.yandexcloud.net/;
         proxy_set_header Host storage.yandexcloud.net;
         proxy_pass_request_headers off;
 

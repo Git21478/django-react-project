@@ -107,7 +107,6 @@ services:
       - static_volume:/app/staticfiles:ro
       - /etc/letsencrypt:/etc/letsencrypt:ro
       - /var/www/certbot:/var/www/certbot
-      - ./nginx/reverse-proxy.production.conf.template:/etc/nginx/templates/reverse-proxy.production.conf.template:ro
     depends_on:
       frontend:
         condition: service_started

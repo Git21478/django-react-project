@@ -45,5 +45,4 @@ class ProtectedMediaView(APIView):
 
         response = HttpResponse()
         response["X-Accel-Redirect"] = internal_redirect_uri
-        response["Cache-Control"] = "public, max-age=3600"
         return response

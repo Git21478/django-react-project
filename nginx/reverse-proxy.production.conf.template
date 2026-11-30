@@ -107,17 +107,11 @@ server {
         proxy_read_timeout 300s;
     }
 
-    location /internal-s3/ {
+    location ~ ^/internal-s3/(?<s3_path>.*)$ {
         internal;
-        proxy_pass https://storage.yandexcloud.net/;
+        proxy_pass https://yandexcloud.net;
         proxy_set_header Host storage.yandexcloud.net;
-        proxy_set_header Authorization "";
-
-        proxy_set_header X-Real-IP $remote_addr;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto $scheme;
-        proxy_set_header X-Forwarded-Host $host;
-        proxy_set_header X-Forwarded-Port $server_port;
+        proxy_pass_request_headers off;
 
         proxy_ssl_server_name on;
         proxy_ssl_name storage.yandexcloud.net;
@@ -125,4 +119,5 @@ server {
         proxy_buffering off;
         proxy_read_timeout 300s;
     }
+
 }

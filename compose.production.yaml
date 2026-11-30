@@ -3,8 +3,8 @@ services:
     container_name: frontend-container
     build:
       context: ./frontend
-    environment:
-      - VITE_BACKEND_BASE_URL=${VITE_BACKEND_BASE_URL}
+      args:
+        - VITE_BACKEND_BASE_URL=${VITE_BACKEND_BASE_URL}
     depends_on:
       backend:
         condition: service_healthy
@@ -91,7 +91,9 @@ services:
 
   nginx:
     container_name: nginx-container
-    build: ./nginx
+    build:
+      context: ./nginx
+      dockerfile: Dockerfile.production
     ports:
       - "80:80"
       - "443:443"
@@ -100,6 +102,7 @@ services:
     environment:
       - DOMAIN_NAME=${DOMAIN_NAME}
       - AWS_STORAGE_BUCKET_NAME=${AWS_STORAGE_BUCKET_NAME}
+      - NGINX_ENVSUBST_FILTER=^(DOMAIN_NAME|AWS_STORAGE_BUCKET_NAME)$$
     volumes:
       - static_volume:/app/staticfiles:ro
       - /etc/letsencrypt:/etc/letsencrypt:ro

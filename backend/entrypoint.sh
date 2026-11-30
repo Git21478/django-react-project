@@ -27,4 +27,4 @@ if [ -f db_dumps/db_dump_for_quickstart.sql ] && [ "$TABLE_COUNT" -eq 0 ]; then
 fi
 
 
-gunicorn -c gunicorn.py --bind 0.0.0.0:8000 backend.wsgi:application
+gunicorn -c gunicorn.py --bind 0.0.0.0:8000 config.wsgi:application

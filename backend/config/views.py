@@ -1,0 +1,49 @@
+import os
+from urllib.parse import urlsplit
+
+import boto3
+from botocore.config import Config
+from django.http import HttpResponse
+from rest_framework import status
+from rest_framework.permissions import AllowAny
+from rest_framework.response import Response
+from rest_framework.views import APIView
+
+s3_client = boto3.client(
+    "s3",
+    endpoint_url="https://yandexcloud.net",
+    aws_access_key_id=os.getenv("AWS_ACCESS_KEY_ID"),
+    aws_secret_access_key=os.getenv("AWS_SECRET_ACCESS_KEY"),
+    region_name="ru-central1",
+    config=Config(signature_version="s3v4"),
+)
+
+BUCKET_NAME = os.getenv("AWS_STORAGE_BUCKET_NAME")
+
+
+class ProtectedMediaView(APIView):
+    permission_classes = [AllowAny]
+    authentication_classes = []
+
+    def get(self, request, file_path: str):
+        if not file_path or ".." in file_path:
+            return Response(
+                {"detail": "Invalid path"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        s3_key = f"media/{file_path.lstrip('/')}"
+
+        presigned_url = s3_client.generate_presigned_url(
+            ClientMethod="get_object",
+            Params={"Bucket": BUCKET_NAME, "Key": s3_key},
+            ExpiresIn=300,
+        )
+
+        parsed = urlsplit(presigned_url)
+        internal_redirect_uri = f"/internal-s3{parsed.path}?{parsed.query}"
+
+        response = HttpResponse()
+        response["X-Accel-Redirect"] = internal_redirect_uri
+        response["Cache-Control"] = "public, max-age=3600"
+        return response

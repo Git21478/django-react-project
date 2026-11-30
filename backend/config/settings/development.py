@@ -19,7 +19,7 @@ CSRF_COOKIE_HTTPONLY = False
 # S3
 STORAGES = {
     "default": {
-        "BACKEND": "backend.settings.storage.MediaStorage",
+        "BACKEND": "config.settings.storage.MediaStorage",
     },
     "staticfiles": {
         "BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage",

@@ -4,10 +4,10 @@ import sys
 
 
 def main():
-    os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'backend.settings.development')
+    os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'config.settings.development')
 
     if os.environ.get('DJANGO_ENV') == 'production':
-        os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'backend.settings.production')
+        os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'config.settings.production')
 
     try:
         from django.core.management import execute_from_command_line

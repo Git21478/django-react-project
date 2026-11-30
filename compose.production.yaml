@@ -24,7 +24,6 @@ services:
       - app-network
     volumes:
       - static_volume:/app/staticfiles
-      - media_volume:/app/media
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8000/health/"]
       interval: 30s
@@ -33,7 +32,7 @@ services:
       start_period: 120s
     expose:
       - 8000
-  
+
   database:
     container_name: database-container
     image: postgres:17.5-alpine3.22
@@ -89,7 +88,7 @@ services:
       - app-network
     volumes:
       - redisinsight_data:/data
-    
+
   nginx:
     container_name: nginx-container
     build: ./nginx
@@ -98,11 +97,14 @@ services:
       - "443:443"
     networks:
       - app-network
+    environment:
+      - DOMAIN_NAME=${DOMAIN_NAME}
+      - AWS_STORAGE_BUCKET_NAME=${AWS_STORAGE_BUCKET_NAME}
     volumes:
       - static_volume:/app/staticfiles:ro
-      - media_volume:/app/media:ro
       - /etc/letsencrypt:/etc/letsencrypt:ro
       - /var/www/certbot:/var/www/certbot
+      - ./nginx/reverse-proxy.production.conf.template:/etc/nginx/templates/reverse-proxy.production.conf.template:ro
     depends_on:
       frontend:
         condition: service_started

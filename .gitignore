@@ -1,5 +1,4 @@
 .env*
-postgres_password.txt
 __pycache__/
 *.py[cod]
 

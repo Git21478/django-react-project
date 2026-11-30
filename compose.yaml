@@ -33,7 +33,6 @@ services:
     volumes:
       - ./backend:/app 
       - static_volume:/app/staticfiles
-      - media_volume:/app/media
       - ./backend/db_dumps:/app/db_dumps:ro
       - ./backend/media_dumps:/app/media_dumps:ro
     healthcheck:
@@ -161,7 +160,6 @@ services:
       - app-network
     volumes:
       - static_volume:/app/staticfiles:ro
-      - media_volume:/app/media:ro
     depends_on:
       frontend:
         condition: service_started

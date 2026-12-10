@@ -29,13 +29,24 @@ api.interceptors.request.use(
 api.interceptors.response.use(
   (response) => response,
   (error) => {
-    const isUnauthorized = error.response?.status === 401;
-    const isAuthCheckUrl = error.config?.url?.includes("user/me");
+    const status = error.response?.status;
+    const url = error.config?.url ?? "";
+    const publicUrls = [
+      "user/me",
+      "login/",
+      "registration/",
+      "password-reset/",
+    ];
+    const isPublicRequest = publicUrls.some((path) => url.includes(path));
+    const detail = JSON.stringify(error.response?.data?.detail ?? "");
+    const isAuthError =
+      status === 401 ||
+      (status === 403 && /credential|учетн|authenticat/i.test(detail));
 
-    if (isUnauthorized && !isAuthCheckUrl) {
+    if (isAuthError && !isPublicRequest) {
       window.location.href = "/login";
     }
-    
+
     return Promise.reject(error);
   },
 );

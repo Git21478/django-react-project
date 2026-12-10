@@ -8,38 +8,46 @@ import { AppContext } from "../../AppProvider/AppProvider.jsx";
 
 function LoginPage() {
   document.title = "Вход в аккаунт | Магазин";
-  const { setIsAuthenticated } = useContext(AppContext);
+  const { setUser, setIsAuthenticated } = useContext(AppContext);
   const navigate = useNavigate();
   const email = useInput("");
   const password = useInput("");
-  const [isFormValid, setIsFormValid] = useState(true);
+  const [error, setError] = useState("");
+
+  const handleSubmit = async (e) => {
+    setError("");
+    try {
+      await login(
+        e,
+        email.value,
+        password.value,
+        setUser,
+        setIsAuthenticated,
+      );
+      navigate("/", { replace: true });
+    } catch (requestError) {
+      console.error(requestError);
+      setError("Неверный email или пароль");
+    }
+  };
 
   return (
     <PageTemplate>
       <div className={styles.auth_page}>
-        <form
-          className={styles.auth_form}
-          onSubmit={(e) => {
-            login(e, email.value, password.value, setIsAuthenticated, navigate);
-          }}
-        >
+        <form className={styles.auth_form} onSubmit={handleSubmit}>
           <h2 className={styles.auth_header}>Вход в аккаунт</h2>
 
-          {!isFormValid && (
-            <div style={{ color: "red" }}>Некорректная почта</div>
-          )}
+          {error && <div style={{ color: "red" }}>{error}</div>}
           <div>
             <input
-              type="text"
+              type="email"
               {...email.input}
               placeholder="Email"
               className={styles.auth_input}
+              required
             />
           </div>
 
-          {!isFormValid && (
-            <div style={{ color: "red" }}>Некорректный пароль</div>
-          )}
           <div>
             <input
               type="password"

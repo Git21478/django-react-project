@@ -7,7 +7,7 @@ import default_avatar from "../../../../assets/fallbacks/default_avatar.png";
 import { Link } from "react-router-dom";
 
 function HeaderRight() {
-  const { avatar, openUserMenu, setOpenUserMenu} = useContext(AppContext);
+  const { profile, openUserMenu, setOpenUserMenu } = useContext(AppContext);
 
   return (
     <div className={`${styles.header_right} ${styles.header_element}`}>
@@ -23,7 +23,7 @@ function HeaderRight() {
       </Link>
       <img
         className={`${styles.header_icon} ${styles.header_avatar_icon}`}
-        src={avatar ? avatar : default_avatar}
+        src={profile?.avatar ? profile.avatar : default_avatar}
         alt="Avatar"
         onClick={() =>
           setOpenUserMenu(!openUserMenu ? true : false)

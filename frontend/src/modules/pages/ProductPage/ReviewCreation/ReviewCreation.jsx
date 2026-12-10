@@ -3,7 +3,13 @@ import { createReview } from "../Review/apiReview";
 import { useInput } from "../../../../hooks/useInput";
 import ReviewCreationInfoField from "./ReviewCreationInfoField/ReviewCreationInfoField";
 
-function ReviewCreation({ product_id, reviewsOrdering, setReviews }) {
+function ReviewCreation({
+  product_id,
+  reviewsOrdering,
+  setReviews,
+  setReviewsCount,
+  setReviewsPage,
+}) {
   const title = useInput("");
   const content = useInput("");
   const rating = useInput("");
@@ -20,6 +26,7 @@ function ReviewCreation({ product_id, reviewsOrdering, setReviews }) {
             title,
             content,
             rating,
+            { setReviewsCount, setReviewsPage },
           )
         }
       >

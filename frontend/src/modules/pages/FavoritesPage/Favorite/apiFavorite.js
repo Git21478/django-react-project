@@ -3,7 +3,7 @@ import api from "../../../../api";
 export const deleteFavorite = (favoriteId, setFavorites) => {
   api
     .delete(`favorites/${favoriteId}/`)
-    .then((res) => {
+    .then(() => {
       setFavorites((prevState) => {
         const favorites = prevState.filter((favorite) => {
           return favorite.id !== favoriteId;

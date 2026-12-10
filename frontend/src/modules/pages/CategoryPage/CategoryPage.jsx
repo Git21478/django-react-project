@@ -14,6 +14,15 @@ function CategoryPage() {
 
   useEffect(() => {
     appData.setCurrentCategorySlug(categorySlug);
+    appData.setCurrentCategory(
+      appData.categories.find(
+        (category) => category.slug === categorySlug,
+      ) ?? null,
+    );
+    appData.setCurrentPage(1);
+    appData.setPriceMin("");
+    appData.setPriceMax("");
+    appData.setBrandIds((prev) => (prev.length === 0 ? prev : []));
   }, [categorySlug]);
 
   useEffect(() => {

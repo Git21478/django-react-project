@@ -2,9 +2,9 @@ FROM node:22.17-alpine3.21 AS builder
 
 WORKDIR /app
 
-COPY package.json .
+COPY package.json package-lock.json ./
 
-RUN npm install
+RUN npm ci
 
 COPY . .
 

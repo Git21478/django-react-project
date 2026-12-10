@@ -1,6 +1,6 @@
 import styles from "../ProfilePage.module.css";
-import { useState, useContext } from "react";
-import { updateProfile } from "../apiProfilePage.js";
+import { useEffect, useState, useContext } from "react";
+import { updateProfile, updateUser } from "../apiProfilePage.js";
 import InfoField from "../InfoField/InfoField.jsx";
 import default_avatar from "../../../../assets/fallbacks/default_avatar.png";
 import { AppContext } from "../../../AppProvider/AppProvider.jsx";
@@ -14,6 +14,44 @@ function ProfileInfo() {
   const [avatar, setAvatar] = useState(profile?.avatar ?? "");
   const [avatarFile, setAvatarFile] = useState("");
   const [editing, setEditing] = useState(false);
+
+  useEffect(() => {
+    setEmail(user?.email ?? "");
+    setUsername(user?.username ?? "");
+  }, [user]);
+
+  useEffect(() => {
+    setPhone(profile?.phone ?? "");
+    setCity(profile?.city ?? "");
+    setAvatar(profile?.avatar ?? "");
+  }, [profile]);
+
+  const handleCancel = () => {
+    setEmail(user?.email ?? "");
+    setUsername(user?.username ?? "");
+    setPhone(profile?.phone ?? "");
+    setCity(profile?.city ?? "");
+    setAvatar(profile?.avatar ?? "");
+    setAvatarFile("");
+    setEditing(false);
+  };
+
+  const handleSave = async () => {
+    try {
+      await updateUser(email, username, setUser);
+      await updateProfile(phone, city, avatarFile, setProfile);
+      setAvatarFile("");
+      setEditing(false);
+    } catch (error) {
+      console.error(error);
+      const detail = error.response?.data;
+      alert(
+        typeof detail === "string"
+          ? detail
+          : "Не удалось сохранить профиль. Проверьте введённые данные.",
+      );
+    }
+  };
 
   return (
     <div className={styles.profile_page_section}>
@@ -84,28 +122,8 @@ function ProfileInfo() {
             )}
             {editing && (
               <>
-                <button
-                  onClick={() => {
-                    setEditing(false);
-                  }}
-                >
-                  Отменить
-                </button>
-                <button
-                  onClick={() => {
-                    updateProfile(
-                      phone,
-                      city,
-                      avatarFile,
-                      user.id,
-                      setUser,
-                      setProfile,
-                      setEditing,
-                    );
-                  }}
-                >
-                  Сохранить изменения
-                </button>
+                <button onClick={handleCancel}>Отменить</button>
+                <button onClick={handleSave}>Сохранить изменения</button>
               </>
             )}
           </div>

@@ -19,7 +19,7 @@ export const resetPasswordConfirm = (
         password: newPassword1,
         token: token,
       })
-      .then((_) => {
+      .then(() => {
         navigate("/login");
       })
       .catch((error) => {

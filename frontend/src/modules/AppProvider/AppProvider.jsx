@@ -30,12 +30,18 @@ function AppProvider({ children }) {
   const [pages, setPages] = useState([1]);
   const [searchInput, setSearchInput] = useState("");
   const [appliedSearch, setAppliedSearch] = useState("");
+  const [priceMin, setPriceMin] = useState("");
+  const [priceMax, setPriceMax] = useState("");
+  const [brandIds, setBrandIds] = useState([]);
 
   const applySearch = () => {
     setAppliedSearch(searchInput.trim());
     setCurrentPage(1);
     setCurrentCategory(null);
     setCurrentCategorySlug("");
+    setPriceMin("");
+    setPriceMax("");
+    setBrandIds((prev) => (prev.length === 0 ? prev : []));
   };
 
   const contextObject = {
@@ -58,6 +64,9 @@ function AppProvider({ children }) {
     pages,
     searchInput,
     appliedSearch,
+    priceMin,
+    priceMax,
+    brandIds,
 
     setUser,
     setIsAuthenticated,
@@ -77,6 +86,9 @@ function AppProvider({ children }) {
     setPages,
     setSearchInput,
     setAppliedSearch,
+    setPriceMin,
+    setPriceMax,
+    setBrandIds,
     applySearch,
   };
 
@@ -95,13 +107,10 @@ function AppProvider({ children }) {
 
   useEffect(() => {
     setCurrentCategory(
-      categories.find((category) => category.slug === currentCategorySlug),
+      categories.find((category) => category.slug === currentCategorySlug) ??
+        null,
     );
   }, [categories, currentCategorySlug]);
-
-  useEffect(() => {
-    setCurrentPage(1);
-  }, [currentCategory?.id]);
 
   useEffect(() => {
     getProducts(
@@ -111,10 +120,21 @@ function AppProvider({ children }) {
         ordering: productsOrdering,
         search: appliedSearch,
         categoryId: currentCategory?.id,
+        priceMin,
+        priceMax,
+        brandIds,
       },
       { setProducts, setProductsCount },
     );
-  }, [appliedSearch, currentPage, productsOrdering, currentCategory?.id]);
+  }, [
+    appliedSearch,
+    currentPage,
+    productsOrdering,
+    currentCategory?.id,
+    priceMin,
+    priceMax,
+    brandIds,
+  ]);
 
   return (
     <>

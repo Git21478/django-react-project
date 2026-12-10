@@ -48,22 +48,32 @@ class ProductSerializer(serializers.ModelSerializer):
             "is_favorite",
             "is_cart_product",
         ]
+        read_only_fields = ["rating", "review_count"]
+
+    def validate_price(self, value):
+        if value <= 0:
+            raise serializers.ValidationError(
+                "Цена должна быть больше нуля"
+            )
+        return value
 
     def get_favorite_id(self, obj):
+        if hasattr(obj, "annotated_favorite_id"):
+            return obj.annotated_favorite_id
         request = self.context.get("request")
         return obj.get_favorite_id(request) if request else None
 
     def get_cart_product_id(self, obj):
+        if hasattr(obj, "annotated_cart_product_id"):
+            return obj.annotated_cart_product_id
         request = self.context.get("request")
         return obj.get_cart_product_id(request) if request else None
 
     def get_is_favorite(self, obj):
-        request = self.context.get("request")
-        return obj.get_is_favorite(request) if request else False
+        return self.get_favorite_id(obj) is not None
 
     def get_is_cart_product(self, obj):
-        request = self.context.get("request")
-        return obj.get_is_cart_product(request) if request else False
+        return self.get_cart_product_id(obj) is not None
 
 
 class ReviewSerializer(serializers.ModelSerializer):
@@ -88,6 +98,26 @@ class ReviewSerializer(serializers.ModelSerializer):
             "author",
             "product_id",
         ]
+
+    def validate(self, attrs):
+        request = self.context.get("request")
+        view = self.context.get("view")
+        product_id = getattr(view, "kwargs", {}).get("product_id")
+
+        if (
+            self.instance is None
+            and request
+            and request.user.is_authenticated
+            and product_id
+            and Review.objects.filter(
+                product_id=product_id, author=request.user
+            ).exists()
+        ):
+            raise serializers.ValidationError(
+                {"detail": "Вы уже оставляли отзыв на этот товар"}
+            )
+
+        return attrs
 
 
 # Favorite
@@ -122,7 +152,7 @@ class FavoriteCreateSerializer(serializers.ModelSerializer):
         if request.user.is_authenticated:
             if Favorite.objects.filter(product=product, user=request.user).exists():
                 raise serializers.ValidationError(
-                    {"product": "Этот товар уже добавлен в избранное"}
+                    {"product_id": "Этот товар уже добавлен в избранное"}
                 )
             return data
 
@@ -134,7 +164,7 @@ class FavoriteCreateSerializer(serializers.ModelSerializer):
             ).exists()
         ):
             raise serializers.ValidationError(
-                {"product": "Этот товар уже добавлен в избранное"}
+                {"product_id": "Этот товар уже добавлен в избранное"}
             )
 
         return data
@@ -152,7 +182,12 @@ class CartProductSerializer(serializers.ModelSerializer):
 
 class AddToCartSerializer(serializers.Serializer):
     product_id = serializers.IntegerField(write_only=True, min_value=1)
-    quantity = serializers.IntegerField(write_only=True, min_value=1, default=1)
+    quantity = serializers.IntegerField(
+        write_only=True,
+        min_value=1,
+        max_value=32767,
+        default=1,
+    )
 
     def validate(self, data):
         request = self.context.get("request")
@@ -188,6 +223,53 @@ class AddToCartSerializer(serializers.Serializer):
 
         data["product"] = product
         return data
+
+
+class CartQuantitySerializer(serializers.Serializer):
+    quantity = serializers.IntegerField(min_value=1, max_value=32767)
+
+
+class ProductFilterQuerySerializer(serializers.Serializer):
+    category_id = serializers.IntegerField(required=False, min_value=1)
+    price_min = serializers.DecimalField(
+        required=False, max_digits=10, decimal_places=2, min_value=0
+    )
+    price_max = serializers.DecimalField(
+        required=False, max_digits=10, decimal_places=2, min_value=0
+    )
+    brand_ids = serializers.CharField(required=False, allow_blank=True)
+
+    def validate_brand_ids(self, value):
+        if not value:
+            return []
+        try:
+            brand_ids = [
+                int(brand_id)
+                for brand_id in value.split(",")
+                if brand_id.strip()
+            ]
+        except ValueError:
+            raise serializers.ValidationError(
+                "brand_ids должен быть списком числовых ID через запятую"
+            )
+        if any(brand_id < 1 for brand_id in brand_ids):
+            raise serializers.ValidationError(
+                "brand_ids должен содержать только положительные ID"
+            )
+        return brand_ids
+
+    def validate(self, attrs):
+        price_min = attrs.get("price_min")
+        price_max = attrs.get("price_max")
+        if (
+            price_min is not None
+            and price_max is not None
+            and price_min > price_max
+        ):
+            raise serializers.ValidationError(
+                {"price_max": "price_max не может быть меньше price_min"}
+            )
+        return attrs
 
 
 class CartSerializer(serializers.ModelSerializer):

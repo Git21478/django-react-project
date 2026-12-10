@@ -1,4 +1,4 @@
-from django.core.validators import MaxLengthValidator, MinLengthValidator
+from django.core.validators import RegexValidator
 from django.db import models
 
 from .custom_classes import AbstractUser
@@ -25,10 +25,16 @@ class Profile(models.Model):
     avatar = models.ImageField(upload_to="profile_avatars/")
     phone = models.CharField(
         verbose_name="Номер телефона",
+        max_length=12,
         unique=True,
         blank=True,
         null=True,
-        validators=[MinLengthValidator(1), MaxLengthValidator(12)],
+        validators=[
+            RegexValidator(
+                regex=r"^\+?\d{10,11}$",
+                message="Введите номер телефона в формате +79991234567 или 89991234567",
+            )
+        ],
     )
     city = models.CharField(
         max_length=100,
@@ -40,13 +46,6 @@ class Profile(models.Model):
     class Meta:
         verbose_name = "Профиль"
         verbose_name_plural = "Профили"
-
-        constraints = [
-            models.CheckConstraint(
-                name="phone_lte_12",
-                condition=models.Q(phone__lte=12)
-            )
-        ]
 
     def __str__(self):
         return self.user.username

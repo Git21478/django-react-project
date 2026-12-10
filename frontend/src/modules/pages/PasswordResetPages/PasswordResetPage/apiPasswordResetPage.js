@@ -6,7 +6,7 @@ export const resetPassword = (e, email) => {
     .post("password-reset/", {
       email: email,
     })
-    .then((res) => {
+    .then(() => {
       alert(
         "Сообщение со ссылкой для востановления пароля отправлено на вашу почту.",
       );

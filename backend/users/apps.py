@@ -8,4 +8,4 @@ class UsersConfig(AppConfig):  # apps.AdminConfig
     # default_site = 'users.admin.CustomAdminSite'
 
     def ready(self):
-        pass
+        from . import signals

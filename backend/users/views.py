@@ -1,9 +1,4 @@
-from urllib.parse import urlparse
-
-from django.conf import settings
 from django.contrib.auth import authenticate, login, logout
-from django.http import HttpResponse, HttpResponseForbidden
-from django.shortcuts import get_object_or_404
 from django_rest_passwordreset.views import (
     ResetPasswordConfirm,
     ResetPasswordRequestToken,
@@ -17,7 +12,8 @@ from rest_framework.permissions import (
 )
 from rest_framework.response import Response
 from rest_framework.views import APIView
-from storages.backends.s3boto3 import S3Boto3Storage
+
+from products.services import merge_anonymous_data
 
 from .models import Profile, User
 from .serializers import (
@@ -52,7 +48,8 @@ class CurrentProfileView(generics.RetrieveUpdateAPIView):
     permission_classes = [IsAuthenticated]
 
     def get_object(self):
-        return get_object_or_404(Profile, user=self.request.user)
+        profile, _ = Profile.objects.get_or_create(user=self.request.user)
+        return profile
 
 
 # Auth
@@ -73,6 +70,10 @@ class LoginView(APIView):
                 {"detail": "Неверный email или пароль"},
                 status=status.HTTP_401_UNAUTHORIZED,
             )
+
+        anonymous_session_key = request.session.session_key
+        if anonymous_session_key:
+            merge_anonymous_data(user, anonymous_session_key)
 
         login(request, user)
         return Response({"detail": "OK"}, status=status.HTTP_200_OK)
@@ -167,27 +168,3 @@ class CustomResetPasswordConfirmView(ResetPasswordConfirm):
 class CustomResetPasswordValidateTokenView(ResetPasswordValidateToken):
     pass
 
-
-# S3
-@extend_schema(tags=["Файлы"])
-class S3FileView(APIView):
-    def get(self, request, file_path):
-        if not file_path.startswith(("product_images/", "profile_avatars/")):
-            return HttpResponseForbidden()
-
-        client = S3Boto3Storage().connection.meta.client
-        url = client.generate_presigned_url(
-            "get_object",
-            Params={
-                "Bucket": settings.AWS_STORAGE_BUCKET_NAME,
-                "Key": file_path,
-            },
-            ExpiresIn=settings.AWS_S3_URL_EXPIRATION,
-        )
-
-        parsed = urlparse(url)
-        internal_path = parsed.path + "?" + parsed.query
-
-        response = HttpResponse()
-        response["X-Accel-Redirect"] = f"/internal-s3{internal_path}"
-        return response

@@ -18,12 +18,7 @@ python manage.py migrate --noinput
 
 # Загрузка дампа БД
 if [ -f db_dumps/db_dump_for_quickstart.sql ] && [ "$TABLE_COUNT" -eq 0 ]; then
-    psql -h database -U ${POSTGRES_USER} -d ${POSTGRES_DB} < db_dumps/db_dump_for_quickstart.sql
-
-    # Загрузка дампа media
-    if [ -f media_dumps/media_dump_for_quickstart.tar.gz ]; then
-        tar -xzf media_dumps/media_dump_for_quickstart.tar.gz -C /app/
-    fi
+    psql -v ON_ERROR_STOP=1 --single-transaction -h database -U ${POSTGRES_USER} -d ${POSTGRES_DB} < db_dumps/db_dump_for_quickstart.sql
 fi
 
 

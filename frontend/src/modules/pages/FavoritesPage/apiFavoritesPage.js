@@ -20,7 +20,7 @@ export const deleteMultipleFavorites = (
 
   api
     .delete(`favorites/delete-multiple/?ids=${idsParam}`)
-    .then((res) => {
+    .then(() => {
       setSelectedFavoritesIds((prevData) => {
         return prevData.filter((id) => {
           return !selectedFavoritesIds.includes(id);

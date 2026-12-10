@@ -1,14 +1,9 @@
 import api from "../../../api";
+import { getUser } from "../../AppProvider/apiAppProvider";
 
-export const login = (e, email, password, setIsAuthenticated, navigate) => {
+export const login = (e, email, password, setUser, setIsAuthenticated) => {
   e.preventDefault();
-  api
+  return api
     .post("login/", { email, password })
-    .then((_) => {
-      setIsAuthenticated(true);
-      navigate("/", { replace: true });
-    })
-    .catch((error) => {
-      console.error(error);
-    });
+    .then(() => getUser(setUser, setIsAuthenticated));
 };

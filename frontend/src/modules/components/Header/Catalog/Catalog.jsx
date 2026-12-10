@@ -10,7 +10,7 @@ function Catalog() {
     <div className={styles.catalog_wrapper}>
       {openCatalog && (
         <ul>
-          {categories
+          {[...categories]
             .sort((a, b) => a.id - b.id)
             .map((category) => {
               return (

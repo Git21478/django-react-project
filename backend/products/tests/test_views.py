@@ -1,11 +1,10 @@
 import pytest
 from django.core.exceptions import ValidationError
-from django.db import IntegrityError
 from django.urls import reverse
 from rest_framework import status
 
 from products.models import CartProduct, Favorite, Review
-from products.views import ReviewPaginationPages
+from products.views import ReviewPagination
 
 pytestmark = pytest.mark.django_db
 
@@ -86,10 +85,10 @@ class TestCategoryList:
         data = {"name": "New Category", "slug": "new-category"}
         
         response = api_client.post(url_category_list, data, format="json")
-        assert response.status_code == status.HTTP_401_UNAUTHORIZED
-        
+        assert response.status_code == status.HTTP_403_FORBIDDEN
+
         response = api_client.put(url_category_list, data, format="json")
-        assert response.status_code == status.HTTP_401_UNAUTHORIZED
+        assert response.status_code == status.HTTP_403_FORBIDDEN
     
     def test_category_list_authorized_write_access_not_allowed(self, api_auth_client, url_category_list):
         data = {"name": "New Category", "slug": "new-category"}
@@ -160,7 +159,7 @@ class TestProductViews:
 
 class TestReviewPagination:
     def test_pagination_attributes(self):
-        pagination = ReviewPaginationPages()
+        pagination = ReviewPagination()
         assert pagination.page_query_param == "page"
         assert pagination.page_size == 10
         assert pagination.page_size_query_param == "page_size"
@@ -180,24 +179,30 @@ class TestReviewListCreate:
     def test_create_review_unauthenticated(self, api_client, product1, url_review_list_create):
         data = {"product": product1.id, "rating": 4, "title": "Good product", "content": "content1"}
         response = api_client.post(url_review_list_create, data, format="json")
-        assert response.status_code == status.HTTP_401_UNAUTHORIZED
+        assert response.status_code == status.HTTP_403_FORBIDDEN
     
-    def test_create_review_authenticated(self, api_auth_client, product1, url_review_list_create):     
-        data = {"product": product1.id, "rating": 4, "title": "Good product", "content": "content1"}
+    def test_create_review_authenticated(self, api_auth_client, product1, url_review_list_create):
+        data = {"rating": 4, "title": "Good product", "content": "content1"}
         response = api_auth_client.post(url_review_list_create, data, format="json")
-        assert response.status_code == status.HTTP_201_CREATED
 
-    def test_create_review_authenticated_duplicate(self, api_auth_client, product1, user1, review1, url_review_list_create): 
-        data = {"product": product1.id, "rating": 4, "title": "Good product", "content": "content1"}
-        with pytest.raises(IntegrityError) as context:
-            api_auth_client.post(url_review_list_create, data, format="json")
-        assert "unique constraint" in str(context.value).lower() or \
-               "unique together" in str(context.value).lower()
-    
-    def test_create_review_invalid_data(self, api_auth_client, product1, url_review_list_create):
-        data = {"product": product1.id, "rating": 10, "title": "Invalid rating", "content": "content1"}
+        assert response.status_code == status.HTTP_201_CREATED
+        assert response.data["title"] == "Good product"
+        assert response.data["product_id"] == product1.id
+        assert Review.objects.filter(product=product1).count() == 1
+
+    def test_create_review_authenticated_duplicate(self, api_auth_client, product1, user1, review1, url_review_list_create):
+        data = {"rating": 4, "title": "Good product", "content": "content1"}
         response = api_auth_client.post(url_review_list_create, data, format="json")
-        assert response.status_code in [status.HTTP_400_BAD_REQUEST, status.HTTP_201_CREATED]
+
+        assert response.status_code == status.HTTP_400_BAD_REQUEST
+        assert "detail" in response.data
+        assert Review.objects.filter(product=product1).count() == 1
+
+    def test_create_review_invalid_data(self, api_auth_client, product1, url_review_list_create):
+        data = {"rating": 10, "title": "Invalid rating", "content": "content1"}
+        response = api_auth_client.post(url_review_list_create, data, format="json")
+
+        assert response.status_code == status.HTTP_400_BAD_REQUEST
 
 class TestReviewRetrieveUpdateDestroy:
     #retrieve
@@ -265,15 +270,15 @@ class TestReviewRetrieveUpdateDestroy:
     def test_update_review_unauthenticated(self, api_client, review1, url_review_detail):
         data = {"title": "Неавторизованное обновление", "content": "Новый контент", "rating": 3, "product": review1.product.id}
         response = api_client.put(url_review_detail, data, format="json")
-        
-        assert response.status_code == status.HTTP_401_UNAUTHORIZED
+
+        assert response.status_code == status.HTTP_403_FORBIDDEN
         review1.refresh_from_db()
         assert review1.title != "Неавторизованное обновление"
     
     #delete
     def test_delete_review_authenticated_author(self, api_auth_client, review1, url_review_detail):       
         response = api_auth_client.delete(url_review_detail)
-        
+
         assert response.status_code == status.HTTP_204_NO_CONTENT
         assert not Review.objects.filter(pk=review1.pk).exists()
     
@@ -286,15 +291,16 @@ class TestReviewRetrieveUpdateDestroy:
     
     def test_delete_review_unauthenticated(self, api_client, review1, url_review_detail):    
         response = api_client.delete(url_review_detail)
-        
-        assert response.status_code == status.HTTP_401_UNAUTHORIZED
+
+        assert response.status_code == status.HTTP_403_FORBIDDEN
         assert Review.objects.filter(pk=review1.pk).exists()
 
 class TestFavoriteViewSet:
     #list
     def test_list_favorites_unauthenticated(self, api_client, url_favorite_product_list):
         response = api_client.get(url_favorite_product_list)
-        assert response.status_code == status.HTTP_401_UNAUTHORIZED
+        assert response.status_code == status.HTTP_200_OK
+        assert response.data == []
 
     def test_list_favorites_authenticated(self, api_auth_client, favorite_product11, url_favorite_product_list):
         response = api_auth_client.get(url_favorite_product_list)
@@ -304,28 +310,32 @@ class TestFavoriteViewSet:
 
     #create
     def test_create_favorite_product_unauthenticated(self, api_client, product1, url_favorite_product_list):
-        response = api_client.post(url_favorite_product_list, {"product": product1.id})
-        assert response.status_code == status.HTTP_401_UNAUTHORIZED
+        response = api_client.post(url_favorite_product_list, {"product_id": product1.id})
+        assert response.status_code == status.HTTP_201_CREATED
+        favorite = Favorite.objects.get()
+        assert favorite.user is None
+        assert favorite.session_key is not None
 
     def test_create_favorite_product_authenticated(self, api_auth_client, product1, url_favorite_product_list):
-        response = api_auth_client.post(url_favorite_product_list, {"product": product1.id})
+        response = api_auth_client.post(url_favorite_product_list, {"product_id": product1.id})
         assert response.status_code == status.HTTP_201_CREATED
         assert Favorite.objects.count() == 1
         assert Favorite.objects.first().user.username == "User1"
 
     def test_create_favorite_product_duplicate(self, api_auth_client, favorite_product11, url_favorite_product_list):
-        response = api_auth_client.post(url_favorite_product_list, {"product": favorite_product11.product.id})
+        response = api_auth_client.post(url_favorite_product_list, {"product_id": favorite_product11.product.id})
         assert response.status_code == status.HTTP_400_BAD_REQUEST
+        assert "product_id" in response.data
 
     def test_create_favorite_product_nonexistent_product(self, api_auth_client, url_favorite_product_list):
-        response = api_auth_client.post(url_favorite_product_list, {"product": 999})
+        response = api_auth_client.post(url_favorite_product_list, {"product_id": 999})
         assert response.status_code == status.HTTP_400_BAD_REQUEST
 
     #retrieve
-    def test_retrieve_favorite_product_unauthorized(self, api_client, favorite_product11, url_favorite_product_detail):
+    def test_retrieve_favorite_product_unauthenticated(self, api_client, favorite_product11, url_favorite_product_detail):
         response = api_client.get(url_favorite_product_detail(favorite_product11.id))
-        assert response.status_code == status.HTTP_401_UNAUTHORIZED
-        
+        assert response.status_code == status.HTTP_404_NOT_FOUND
+
     def test_retrieve_favorite_product_authenticated(self, api_auth_client, favorite_product11, url_favorite_product_detail):
         response = api_auth_client.get(url_favorite_product_detail(favorite_product11.id))
         assert response.status_code == status.HTTP_200_OK
@@ -341,7 +351,7 @@ class TestFavoriteViewSet:
 
     #update
     def test_update_favorite_product_not_allowed(self, api_auth_client, favorite_product11, product2, url_favorite_product_detail):
-        response = api_auth_client.put(url_favorite_product_detail(favorite_product11.id), {"product": product2.id})
+        response = api_auth_client.put(url_favorite_product_detail(favorite_product11.id), {"product_id": product2.id})
         assert response.status_code == status.HTTP_405_METHOD_NOT_ALLOWED
 
     #delete
@@ -360,12 +370,13 @@ class TestFavoriteViewSet:
     #delete_multiple
     def test_delete_multiple_favorite_products_unauthenticated(self, api_client, favorite_product11, favorite_product12, url_favorite_product_delete_multiple):
         response = api_client.delete(url_favorite_product_delete_multiple(favorite_product11.id, favorite_product12.id))
-        assert response.status_code == status.HTTP_401_UNAUTHORIZED
+        assert response.status_code == status.HTTP_404_NOT_FOUND
+        assert Favorite.objects.count() == 2
 
     def test_delete_multiple_favorite_products_success(self, api_auth_client, favorite_product11, favorite_product12, url_favorite_product_delete_multiple):
         assert Favorite.objects.count() == 2
         response = api_auth_client.delete(url_favorite_product_delete_multiple(favorite_product11.id, favorite_product12.id))
-        assert response.status_code == status.HTTP_204_NO_CONTENT
+        assert response.status_code == status.HTTP_200_OK
         assert Favorite.objects.count() == 0
 
     def test_delete_multiple_favorite_products_empty_list(self, api_auth_client, url_favorite_product_delete_multiple):
@@ -380,7 +391,7 @@ class TestFavoriteViewSet:
     def test_delete_multiple_favorite_products_single_id(self, api_auth_client, favorite_product11, favorite_product12, url_favorite_product_delete_multiple):
         assert Favorite.objects.count() == 2
         response = api_auth_client.delete(url_favorite_product_delete_multiple(favorite_product11.id))
-        assert response.status_code == status.HTTP_204_NO_CONTENT
+        assert response.status_code == status.HTTP_200_OK
         assert Favorite.objects.count() == 1
         assert Favorite.objects.first().id == favorite_product12.id
 
@@ -392,89 +403,118 @@ class TestFavoriteViewSet:
 class TestCartProductViewSet:
     #list
     def test_list_cart_products_unauthenticated(self, api_client, url_cart_product_list):
-        response = api_client.get(url_cart_product_list) 
-        
-        assert response.status_code == status.HTTP_401_UNAUTHORIZED
+        response = api_client.get(url_cart_product_list)
+
+        assert response.status_code == status.HTTP_200_OK
+        assert response.data["cart_products"] == []
 
     def test_list_cart_products_authenticated(self, api_auth_client, url_cart_product_list, cart_product11):
         response = api_auth_client.get(url_cart_product_list)
-        
+
         assert response.status_code == status.HTTP_200_OK
         assert "cart_products" in response.data
         assert "total_quantity" in response.data
         assert "total_price" in response.data
         assert len(response.data["cart_products"]) == 1
-    
+
     def test_list_cart_products_empty(self, api_auth_client, url_cart_product_list):
         response = api_auth_client.get(url_cart_product_list)
-        
+
         assert response.status_code == status.HTTP_200_OK
         assert response.data["cart_products"] == []
         assert response.data["total_quantity"] == 0
         assert response.data["total_price"] == 0
-    
+
     #create
-    def test_create_cart_product(self, api_auth_client, url_cart_product_list, user1, product1):    
-        response = api_auth_client.post(url_cart_product_list, {"product": product1.id})
-        
-        assert response.status_code == status.HTTP_201_CREATED
-        assert CartProduct.objects.filter(user=user1, product=product1).exists()
-        assert response.data["quantity"] == 1
-    
-    def test_create_cart_product_without_quantity(self, api_auth_client, url_cart_product_list, user1, product1):
-        response = api_auth_client.post(url_cart_product_list, {"product": product1.id})
+    def test_create_cart_product_via_root_not_allowed(self, api_auth_client, url_cart_product_list, product1):
+        response = api_auth_client.post(url_cart_product_list, {"product_id": product1.id})
+
+        assert response.status_code == status.HTTP_405_METHOD_NOT_ALLOWED
+
+    def test_add_cart_product(self, api_auth_client, url_cart_product_add, user1, product1):
+        response = api_auth_client.post(url_cart_product_add, {"product_id": product1.id})
 
         assert response.status_code == status.HTTP_201_CREATED
-        cart_product = CartProduct.objects.get(user=user1, product=product1)
+        assert CartProduct.objects.filter(cart__user=user1, product=product1).exists()
+        assert response.data["quantity"] == 1
+
+    def test_add_cart_product_without_quantity(self, api_auth_client, url_cart_product_add, user1, product1):
+        response = api_auth_client.post(url_cart_product_add, {"product_id": product1.id})
+
+        assert response.status_code == status.HTTP_201_CREATED
+        cart_product = CartProduct.objects.get(cart__user=user1, product=product1)
         assert cart_product.quantity == 1
-    
-    def test_create_cart_product_unique_together(self, api_auth_client, url_cart_product_list, cart_product11):
-        response = api_auth_client.post(url_cart_product_list, {"product": cart_product11.product.id})
-        
+
+    def test_add_cart_product_unique_together(self, api_auth_client, url_cart_product_add, cart_product11):
+        response = api_auth_client.post(url_cart_product_add, {"product_id": cart_product11.product.id})
+
         assert response.status_code == status.HTTP_400_BAD_REQUEST
-    
+        assert "product_id" in response.data
+
     #update
-    def test_update_cart_product_quantity(self, api_auth_client, url_cart_product_detail, cart_product11):
-        response = api_auth_client.patch(url_cart_product_detail(cart_product11.id), {"quantity": 5})
+    def test_update_cart_product_quantity(self, api_auth_client, url_cart_product_update, cart_product11):
+        response = api_auth_client.patch(url_cart_product_update(cart_product11.product_id), {"quantity": 5})
 
         assert response.status_code == status.HTTP_200_OK
         cart_product11.refresh_from_db()
         assert cart_product11.quantity == 5
-    
-    def test_update_cart_product_another_user(self, api_auth_client, url_cart_product_detail, user2, product1):
-        cart_product21 = CartProduct(user=user2, product=product1)
-        response = api_auth_client.patch(url_cart_product_detail(cart_product21.id), {"quantity": 5})
+
+    def test_update_cart_product_another_user(self, api_auth_client, url_cart_product_update, cart_product21):
+        response = api_auth_client.patch(url_cart_product_update(cart_product21.product_id), {"quantity": 5})
 
         assert response.status_code == status.HTTP_404_NOT_FOUND
-    
+
     #delete
-    def test_delete_cart_product(self, api_auth_client, url_cart_product_detail, cart_product11):   
-        response = api_auth_client.delete(url_cart_product_detail(cart_product11.id))
-        
-        assert response.status_code == status.HTTP_204_NO_CONTENT
+    def test_delete_cart_product(self, api_auth_client, url_cart_product_remove, cart_product11):
+        response = api_auth_client.delete(url_cart_product_remove(cart_product11.product_id))
+
+        assert response.status_code == status.HTTP_200_OK
         assert not CartProduct.objects.filter(id=cart_product11.id).exists()
-    
-    def test_delete_cart_product_another_user(self, api_auth_client, url_cart_product_detail, cart_product21):
-        response = api_auth_client.delete(url_cart_product_detail(cart_product21.id))
-        
+
+    def test_delete_cart_product_another_user(self, api_auth_client, url_cart_product_remove, cart_product21):
+        response = api_auth_client.delete(url_cart_product_remove(cart_product21.product_id))
+
         assert response.status_code == status.HTTP_404_NOT_FOUND
         assert CartProduct.objects.filter(id=cart_product21.id).exists()
-    
+
     #delete_multiply
     def test_delete_multiple_cart_products(self, api_auth_client, url_cart_product_delete_multiple, user1, cart_product11, cart_product12):
-        response = api_auth_client.delete(url_cart_product_delete_multiple(cart_product11.id, cart_product12.id))
-        
-        assert response.status_code == status.HTTP_204_NO_CONTENT
-        assert not CartProduct.objects.filter(user=user1).exists()
-    
+        response = api_auth_client.delete(
+            url_cart_product_delete_multiple,
+            {"cart_product_ids": [cart_product11.id, cart_product12.id]},
+            format="json",
+        )
+
+        assert response.status_code == status.HTTP_200_OK
+        assert not CartProduct.objects.filter(cart__user=user1).exists()
+
     def test_delete_multiple_empty_list(self, api_auth_client, url_cart_product_delete_multiple, user1, cart_product11):
-        response = api_auth_client.delete(url_cart_product_delete_multiple())
-        
-        assert response.status_code == status.HTTP_400_BAD_REQUEST
-        assert CartProduct.objects.filter(user=user1).count() == 1
-    
+        response = api_auth_client.delete(
+            url_cart_product_delete_multiple,
+            {"cart_product_ids": []},
+            format="json",
+        )
+
+        assert response.status_code == status.HTTP_200_OK
+        assert CartProduct.objects.filter(cart__user=user1).count() == 1
+
     def test_delete_multiple_with_invalid_ids(self, api_auth_client, url_cart_product_delete_multiple, user1, cart_product11):
-        response = api_auth_client.delete(url_cart_product_delete_multiple(999, 1000))
-        
-        assert response.status_code == status.HTTP_404_NOT_FOUND
-        assert CartProduct.objects.filter(user=user1).count() == 1
+        response = api_auth_client.delete(
+            url_cart_product_delete_multiple,
+            {"cart_product_ids": [999, 1000]},
+            format="json",
+        )
+
+        assert response.status_code == status.HTTP_200_OK
+        assert CartProduct.objects.filter(cart__user=user1).count() == 1
+
+    def test_clear_cart(self, api_auth_client, url_cart_product_clear, user1, cart_product11):
+        response = api_auth_client.delete(url_cart_product_clear)
+
+        assert response.status_code == status.HTTP_200_OK
+        assert not CartProduct.objects.filter(cart__user=user1).exists()
+
+    def test_migrate_cart_unauthenticated(self, api_client, url_cart_product_migrate):
+        response = api_client.post(url_cart_product_migrate)
+
+        assert response.status_code == status.HTTP_401_UNAUTHORIZED

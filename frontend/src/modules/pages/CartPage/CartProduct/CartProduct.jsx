@@ -10,7 +10,6 @@ import favorites_0_icon from "../../../../assets/icons/favorites_0.png";
 import favorites_1_icon from "../../../../assets/icons/favorites_1.png";
 import delete_icon from "../../../../assets/icons/delete.png";
 import { handleCheckboxCartProduct } from "./utilsCartProduct.js";
-import { getCart } from "../apiCartPage.js";
 import { Link } from "react-router-dom";
 
 function CartProduct({
@@ -20,6 +19,15 @@ function CartProduct({
   setSelectedCartProductIds,
 }) {
   const quantity = useInput(cartProduct.quantity);
+
+  const changeQuantity = (delta) => {
+    const current = Number(quantity.value);
+    const next = Number.isFinite(current) ? current + delta : 1;
+    if (next < 1 || next > 32767) {
+      return;
+    }
+    changeCartProductQuantity(cartProduct.product.id, next, setCart);
+  };
 
   return (
     <div className={styles.cart_product_container}>
@@ -57,35 +65,22 @@ function CartProduct({
             <h3>{cartProduct.product.price} &#8381; &nbsp;</h3>
 
             <h3>
-              <button
-                onClick={() => {
-                  changeCartProductQuantity(
-                    cartProduct.product.id,
-                    quantity.value - 1,
-                    setCart,
-                  );
-                }}
-              >
-                -
-              </button>
+              <button onClick={() => changeQuantity(-1)}>-</button>
 
-              <input {...quantity.input} type="text" />
+              <input
+                {...quantity.input}
+                type="number"
+                min="1"
+                max="32767"
+              />
 
-              <button
-                onClick={() => {
-                  changeCartProductQuantity(
-                    cartProduct.product.id,
-                    quantity.value + 1,
-                    setCart,
-                  );
-                }}
-              >
-                +
-              </button>
+              <button onClick={() => changeQuantity(1)}>+</button>
             </h3>
 
             <h3 className={styles.cart_product_price}>
-              &nbsp; {cartProduct.product.price * quantity.value} &#8381;
+              &nbsp;{" "}
+              {cartProduct.product.price * (Number(quantity.value) || 0)}{" "}
+              &#8381;
             </h3>
           </div>
 

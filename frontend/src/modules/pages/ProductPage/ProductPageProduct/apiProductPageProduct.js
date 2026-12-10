@@ -3,7 +3,7 @@ import api from "../../../../api";
 export const addFavorite = (productPageProductId, setProductPageProduct) => {
   api
     .post("favorites/", {
-      product: productPageProductId,
+      product_id: productPageProductId,
     })
     .then((res) => {
       setProductPageProduct((prevState) => {
@@ -18,7 +18,7 @@ export const addFavorite = (productPageProductId, setProductPageProduct) => {
 export const deleteFavorite = (favoriteId, setProductPageProduct) => {
   api
     .delete(`favorites/${favoriteId}/`)
-    .then((res) => {
+    .then(() => {
       setProductPageProduct((prevState) => {
         return { ...prevState, is_favorite: false, favorite_id: null };
       });
@@ -30,8 +30,9 @@ export const deleteFavorite = (favoriteId, setProductPageProduct) => {
 
 export const addCartProduct = (productPageProductId, setProductPageProduct) => {
   api
-    .post("cart/", {
-      product: productPageProductId,
+    .post("cart/add/", {
+      product_id: productPageProductId,
+      quantity: 1,
     })
     .then((res) => {
       setProductPageProduct((prevState) => {

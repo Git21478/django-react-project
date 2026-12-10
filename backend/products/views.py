@@ -1,5 +1,6 @@
 from django.core.cache import cache
 from django.db import transaction
+from django.db.models import OuterRef, Subquery
 from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import extend_schema
 from rest_framework import generics, status
@@ -12,7 +13,7 @@ from rest_framework.permissions import (
 )
 from rest_framework.response import Response
 from rest_framework.views import APIView
-from rest_framework.viewsets import ModelViewSet
+from rest_framework.viewsets import GenericViewSet, ModelViewSet
 
 from .constants import CATEGORY_CACHE_KEY, CATEGORY_CACHE_TTL
 from .models import (
@@ -24,15 +25,18 @@ from .models import (
     Product,
     Review,
 )
-from .permissions import IsAuthorOrReadOnly
+from .permissions import IsAdminOrReadOnly, IsAuthorOrReadOnly
+from .services import merge_anonymous_cart, merge_anonymous_favorites
 from .serializers import (
     AddToCartSerializer,
     BrandSerializer,
     CartProductSerializer,
+    CartQuantitySerializer,
     CartSerializer,
     CategorySerializer,
     FavoriteCreateSerializer,
     FavoriteSerializer,
+    ProductFilterQuerySerializer,
     ProductSerializer,
     ReviewSerializer,
 )
@@ -90,27 +94,62 @@ class ProductList(generics.ListAPIView):
     def get_queryset(self):
         queryset = (
             Product.objects.select_related("category", "brand")
-            .prefetch_related("reviews")
             .order_by("id")
         )
-        params = self.request.query_params
+        raw_filters = {
+            key: value
+            for key, value in self.request.query_params.items()
+            if value not in ("", None)
+        }
+        filters = ProductFilterQuerySerializer(data=raw_filters)
+        filters.is_valid(raise_exception=True)
+        cleaned = filters.validated_data
 
-        category_id = params.get("category_id")
-        if category_id not in (None, ""):
+        category_id = cleaned.get("category_id")
+        if category_id:
             queryset = queryset.filter(category_id=category_id)
 
-        price_min = params.get("price_min")
-        if price_min not in (None, ""):
+        price_min = cleaned.get("price_min")
+        if price_min is not None:
             queryset = queryset.filter(price__gte=price_min)
 
-        price_max = params.get("price_max")
-        if price_max not in (None, ""):
+        price_max = cleaned.get("price_max")
+        if price_max is not None:
             queryset = queryset.filter(price__lte=price_max)
 
-        brand_ids = params.get("brand_ids")
+        brand_ids = cleaned.get("brand_ids", [])
         if brand_ids:
-            brand_ids = [i for i in brand_ids.split(",")]
             queryset = queryset.filter(brand_id__in=brand_ids)
+
+        if self.request.user.is_authenticated:
+            favorite_qs = Favorite.objects.filter(
+                user=self.request.user, product=OuterRef("pk")
+            ).values("id")[:1]
+            cart_product_qs = CartProduct.objects.filter(
+                cart__user=self.request.user, product=OuterRef("pk")
+            ).values("id")[:1]
+        else:
+            session_key = self.request.session.session_key
+            if session_key:
+                favorite_qs = Favorite.objects.filter(
+                    session_key=session_key,
+                    user__isnull=True,
+                    product=OuterRef("pk"),
+                ).values("id")[:1]
+                cart_product_qs = CartProduct.objects.filter(
+                    cart__session_key=session_key,
+                    cart__user__isnull=True,
+                    product=OuterRef("pk"),
+                ).values("id")[:1]
+            else:
+                favorite_qs = None
+                cart_product_qs = None
+
+        if favorite_qs is not None:
+            queryset = queryset.annotate(
+                annotated_favorite_id=Subquery(favorite_qs),
+                annotated_cart_product_id=Subquery(cart_product_qs),
+            )
 
         return queryset
 
@@ -118,7 +157,7 @@ class ProductList(generics.ListAPIView):
 @extend_schema(tags=["Товары"])
 class ProductRetrieveUpdateDestroy(generics.RetrieveUpdateDestroyAPIView):
     serializer_class = ProductSerializer
-    permission_classes = [IsAuthenticatedOrReadOnly]
+    permission_classes = [IsAdminOrReadOnly]
 
     def get_queryset(self):
         return Product.objects.all()
@@ -163,11 +202,7 @@ class ReviewListCreate(generics.ListCreateAPIView):
         serializer.is_valid(raise_exception=True)
         self.perform_create(serializer)
 
-        product_id = self.kwargs.get("product_id")
-        reviews = Review.objects.filter(product_id=product_id)
-        response_serializer = self.get_serializer(reviews, many=True)
-
-        return Response(response_serializer.data, status=status.HTTP_201_CREATED)
+        return Response(serializer.data, status=status.HTTP_201_CREATED)
 
 
 @extend_schema(tags=["Отзывы"])
@@ -177,14 +212,10 @@ class ReviewRetrieveUpdateDestroy(generics.RetrieveUpdateDestroyAPIView):
     permission_classes = [IsAuthorOrReadOnly]
 
     def delete(self, request, *args, **kwargs):
-        review = get_object_or_404(Review, pk=self.kwargs.get("pk"))
-        product_id = review.product.id
-        review.delete()
+        review = self.get_object()
+        self.perform_destroy(review)
 
-        reviews = Review.objects.filter(product_id=product_id)
-        response_serializer = self.get_serializer(reviews, many=True)
-
-        return Response(response_serializer.data, status=status.HTTP_200_OK)
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
 
 # Favorite
@@ -286,25 +317,16 @@ class FavoriteViewSet(ModelViewSet):
                 status=status.HTTP_200_OK,
             )
 
-        anonymous_favorites = Favorite.objects.filter(
-            session_key=session_key, user__isnull=True
-        )
-        if not anonymous_favorites.exists():
+        with transaction.atomic():
+            merged_count = merge_anonymous_favorites(
+                request.user, session_key
+            )
+
+        if not merged_count:
             return Response(
                 {"message": "Нет избранного для переноса"},
                 status=status.HTTP_200_OK,
             )
-
-        with transaction.atomic():
-            for favorite in anonymous_favorites:
-                if Favorite.objects.filter(
-                    user=request.user, product=favorite.product_id
-                ).exists():
-                    favorite.delete()
-                else:
-                    favorite.user = request.user
-                    favorite.session_key = None
-                    favorite.save()
 
         return Response(
             {"message": "Избранные товары успешно перенесены"},
@@ -314,7 +336,7 @@ class FavoriteViewSet(ModelViewSet):
 
 # Cart
 @extend_schema(tags=["Корзины"])
-class CartViewSet(ModelViewSet):
+class CartViewSet(GenericViewSet):
     permission_classes = [AllowAny]
     serializer_class = CartSerializer
 
@@ -387,15 +409,10 @@ class CartViewSet(ModelViewSet):
             product_id=product_id,
         )
 
-        quantity = request.data.get("quantity")
-        if quantity is not None and int(quantity) > 0:
-            cart_product.quantity = quantity
-            cart_product.save()
-        else:
-            return Response(
-                {"quantity": "Количество товара должно быть положительным числом"},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
+        quantity_serializer = CartQuantitySerializer(data=request.data)
+        quantity_serializer.is_valid(raise_exception=True)
+        cart_product.quantity = quantity_serializer.validated_data["quantity"]
+        cart_product.save(update_fields=["quantity"])
 
         cart_serializer = self.get_serializer(cart, context={"request": request})
         return Response(cart_serializer.data, status=status.HTTP_200_OK)
@@ -448,37 +465,14 @@ class CartViewSet(ModelViewSet):
                 status=status.HTTP_200_OK,
             )
 
-        try:
-            anonymous_cart = Cart.objects.get(
-                session_key=session_key, user__isnull=True
-            )
-        except Cart.DoesNotExist:
+        with transaction.atomic():
+            user_cart = merge_anonymous_cart(request.user, session_key)
+
+        if user_cart is None:
             return Response(
                 {"cart": "Гостевая корзина не существует"},
                 status=status.HTTP_200_OK,
             )
-
-        anonymous_products = anonymous_cart.products.all()
-        if not anonymous_products:
-            return Response(
-                {"message": "Нет товаров для переноса"},
-                status=status.HTTP_200_OK,
-            )
-
-        with transaction.atomic():
-            user_cart, _ = Cart.objects.get_or_create(user=request.user)
-            for anonymous_product in anonymous_products:
-                user_product = CartProduct.objects.filter(
-                    product=anonymous_product.product, cart=user_cart
-                ).first()
-                if user_product:
-                    user_product.quantity += anonymous_product.quantity
-                    user_product.save()
-                    anonymous_product.delete()
-                else:
-                    anonymous_product.cart = user_cart
-                    anonymous_product.save()
-            anonymous_cart.delete()
 
         serializer = self.get_serializer(user_cart, context={"request": request})
         return Response(serializer.data, status=status.HTTP_200_OK)

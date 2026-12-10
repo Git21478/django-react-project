@@ -3,26 +3,25 @@ import { getCurrentCategoryBrands } from "./apiSortBarLeft";
 import { useContext, useEffect, useState } from "react";
 import { useInput } from "../../../hooks/useInput";
 import { AppContext } from "../../AppProvider/AppProvider";
-import { getProducts } from "../../AppProvider/apiAppProvider";
-import {
-  handleCheckboxChange,
-  applyFilters,
-  clearFilters,
-} from "./utilsSortBarLeft";
+import { handleCheckboxChange } from "./utilsSortBarLeft";
 
 function SortBarLeft() {
   const appData = useContext(AppContext);
-  const priceMin = useInput("");
-  const priceMax = useInput("");
+  const priceMin = useInput(appData.priceMin);
+  const priceMax = useInput(appData.priceMax);
   const [brands, setBrands] = useState([]);
 
   useEffect(() => {
     if (appData.currentCategory) {
-      getCurrentCategoryBrands(appData.currentCategory, setBrands);
+      getCurrentCategoryBrands(
+        appData.currentCategory,
+        setBrands,
+        appData.brandIds,
+      );
     } else {
       setBrands([]);
     }
-  }, [appData.currentCategory?.id]);
+  }, [appData.currentCategory?.id, appData.brandIds]);
 
   if (!appData.currentCategory) {
     return null;
@@ -37,8 +36,18 @@ function SortBarLeft() {
       <div>
         <div className={styles.filter_element}>
           <h2>Цена</h2>
-          <input type="text" placeholder="от" {...priceMin.input} />
-          <input type="text" placeholder="до" {...priceMax.input} />
+          <input
+            type="number"
+            min="0"
+            placeholder="от"
+            {...priceMin.input}
+          />
+          <input
+            type="number"
+            min="0"
+            placeholder="до"
+            {...priceMax.input}
+          />
         </div>
 
         <div className={styles.filter_element}>
@@ -62,29 +71,43 @@ function SortBarLeft() {
         </div>
 
         <div className={styles.filter_element}>
-          <input
-            type="submit"
-            value="Применить"
+          <button
+            type="button"
             onClick={() => {
-              applyFilters({
-                getProducts,
-                appData,
-                priceMin: priceMin.value,
-                priceMax: priceMax.value,
-                brandIds: brands
-                  .filter((brand) => brand.checked)
-                  .map((brand) => brand.id),
-              });
+              const selectedBrandIds = brands
+                .filter((brand) => brand.checked)
+                .map((brand) => brand.id);
+              appData.setPriceMin(priceMin.value);
+              appData.setPriceMax(priceMax.value);
+              appData.setBrandIds((prev) =>
+                prev.length === selectedBrandIds.length &&
+                prev.every((id, index) => id === selectedBrandIds[index])
+                  ? prev
+                  : selectedBrandIds,
+              );
+              appData.setCurrentPage(1);
             }}
-          />
-          <input
-            type="submit"
-            value="Сбросить"
+          >
+            Применить
+          </button>
+          <button
+            type="button"
             onClick={() => {
-              clearFilters(priceMin, priceMax, setBrands, appData.setCurrentPage);
-              applyFilters({ getProducts, appData });
+              priceMin.clear();
+              priceMax.clear();
+              setBrands((prev) =>
+                prev.map((brand) => ({ ...brand, checked: false })),
+              );
+              appData.setPriceMin("");
+              appData.setPriceMax("");
+              appData.setBrandIds((prev) =>
+                prev.length === 0 ? prev : [],
+              );
+              appData.setCurrentPage(1);
             }}
-          />
+          >
+            Сбросить
+          </button>
         </div>
       </div>
     </div>

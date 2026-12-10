@@ -98,67 +98,75 @@ class TestBrandCategoryRelations:
 
 class TestProduct:
     def test_clean_method_price_validation(self, product1):
+        product1.image = "product_images/test.jpg"
         product1.full_clean()
 
-        product3 = Product(name="Test Product 3", description="description3", price=0, slug="product-3")
+        product3 = Product(
+            name="Test Product 3",
+            description="description3",
+            price=0,
+            slug="product-3",
+            image="product_images/test.jpg",
+        )
         with pytest.raises(ValidationError):
             product3.full_clean()
-        
-        product4 = Product(name="Test Product 4", description="description3", price=-1, slug="product-4")
+
+        product4 = Product(
+            name="Test Product 4",
+            description="description3",
+            price=-1,
+            slug="product-4",
+            image="product_images/test.jpg",
+        )
         with pytest.raises(ValidationError) as exception_info:
             product4.full_clean()
-        
+
         assert "Price should be a positive number" in str(exception_info.value)
 
     def test_get_rating_no_reviews(self, product1):
-        rating = product1.get_rating()
-        assert rating is None
+        product1.refresh_from_db()
+        assert product1.rating is None
 
-    def test_get_rating_one_review(self, user1, product1, review1):
-        rating = product1.get_rating()
-        assert rating == "5.0"
-    
-    def test_get_rating_two_reviews(self, user1, user2, product1, review1, review2):
-        rating = product1.get_rating()
-        assert rating == "4.5"
-  
+    def test_get_rating_one_review(self, product1, review1):
+        product1.refresh_from_db()
+        assert float(product1.rating) == 5.0
+
+    def test_get_rating_two_reviews(self, product1, review1, review2):
+        product1.refresh_from_db()
+        assert float(product1.rating) == 4.5
+
     def test_get_review_count_no_reviews(self, product1):
-        review_count = product1.get_review_count()
-        assert review_count == 0
-    
-    def test_get_review_count_one_review(self, user1, product1, review1):
-        review_count = product1.get_review_count()
-        assert review_count == 1
- 
-    def test_get_favorite_product_id_no_product(self, user1, product1):
-        favorite_product_id = product1.get_favorite_product_id(user1)
-        assert favorite_product_id is None
-    
-    def test_get_favorite_product_id_product_exists(self, user1, product1):
-        favorite_product1 = Favorite.objects.create(user=user1, product=product1)
-        favorite_product_id = product1.get_favorite_product_id(user1)
-        assert favorite_product_id == favorite_product1.id
- 
-    def test_get_cart_product_id_no_product(self, user1, product1):
-        cart_product_id = product1.get_cart_product_id(user1)
-        assert cart_product_id is None
-    
-    def test_get_cart_product_id_product_exists(self, user1, product1, cart_product1):
-        cart_product_id = product1.get_cart_product_id(user1)
-        assert cart_product_id == cart_product1.id
+        assert product1.review_count == 0
 
-    def test_get_is_favorite_product_false(self, user1, product1):
-        assert not product1.get_is_favorite_product(user1)
+    def test_get_review_count_one_review(self, product1, review1):
+        product1.refresh_from_db()
+        assert product1.review_count == 1
 
-    def test_get_is_favorite_product_true(self, user1, product2):
+    def test_get_favorite_id_no_product(self, product1, auth_request):
+        assert product1.get_favorite_id(auth_request) is None
+
+    def test_get_favorite_id_product_exists(self, user1, product1, auth_request):
+        favorite = Favorite.objects.create(user=user1, product=product1)
+        assert product1.get_favorite_id(auth_request) == favorite.id
+
+    def test_get_cart_product_id_no_product(self, product1, auth_request):
+        assert product1.get_cart_product_id(auth_request) is None
+
+    def test_get_cart_product_id_product_exists(self, product1, cart_product11, auth_request):
+        assert product1.get_cart_product_id(auth_request) == cart_product11.id
+
+    def test_get_is_favorite_false(self, product1, auth_request):
+        assert not product1.get_is_favorite(auth_request)
+
+    def test_get_is_favorite_true(self, user1, product2, auth_request):
         Favorite.objects.create(user=user1, product=product2)
-        assert product2.get_is_favorite_product(user1)
+        assert product2.get_is_favorite(auth_request)
 
-    def test_get_is_cart_product_false(self, user1, product1):
-        assert not product1.get_is_cart_product(user1)
+    def test_get_is_cart_product_false(self, product1, auth_request):
+        assert not product1.get_is_cart_product(auth_request)
 
-    def test_get_is_cart_product_true(self, user1, product2, cart_product2):
-        assert product2.get_is_cart_product(user1)
+    def test_get_is_cart_product_true(self, product2, cart_product12, auth_request):
+        assert product2.get_is_cart_product(auth_request)
 
 class TestFavoriteModel:
     def test_create_favorite_with_user_and_product(self, user1, product1):
@@ -217,10 +225,10 @@ class TestFavoriteModel:
     
     def test_related_names(self):
         user_field = Favorite._meta.get_field('user')
-        assert user_field.remote_field.related_name == "favorite_products"
-        
+        assert user_field.remote_field.related_name == "favorites"
+
         product_field = Favorite._meta.get_field('product')
-        assert product_field.remote_field.related_name == "favorite_products"
+        assert product_field.remote_field.related_name == "favorites"
     
     def test_cascade_delete_user(self, user1, product1):
         favorite = Favorite.objects.create(user=user1, product=product1)
@@ -258,28 +266,28 @@ class TestFavoriteModel:
         product2_favorites = Favorite.objects.filter(product=product2)
         assert product2_favorites.count() == 1
     
-    def test_user_favorite_products_relation(self, user1, product1, product2):
+    def test_user_favorites_relation(self, user1, product1, product2):
         fav1 = Favorite.objects.create(user=user1, product=product1)
         fav2 = Favorite.objects.create(user=user1, product=product2)
-        
-        assert user1.favorite_products.count() == 2
-        assert fav1 in user1.favorite_products.all()
-        assert fav2 in user1.favorite_products.all()
-    
-    def test_product_favorite_products_relation(self, user1, user2, product1):
+
+        assert user1.favorites.count() == 2
+        assert fav1 in user1.favorites.all()
+        assert fav2 in user1.favorites.all()
+
+    def test_product_favorites_relation(self, user1, user2, product1):
         fav1 = Favorite.objects.create(user=user1, product=product1)
         fav2 = Favorite.objects.create(user=user2, product=product1)
-        
-        assert product1.favorite_products.count() == 2
-        assert fav1 in product1.favorite_products.all()
-        assert fav2 in product1.favorite_products.all()
+
+        assert product1.favorites.count() == 2
+        assert fav1 in product1.favorites.all()
+        assert fav2 in product1.favorites.all()
 
 class TestCartProduct:
-    def test_get_product_price(self, cart_product1):
-        assert cart_product1.get_product_price() == 1000
+    def test_cart_product_total_price(self, cart_product11):
+        assert float(cart_product11.total_price) == 1000
 
-    def test_get_total_quantity(self, user1, cart_product1, cart_product2):
-        assert cart_product1.get_total_quantity(user1) == 2
+    def test_cart_total_quantity(self, cart1, cart_product11, cart_product12):
+        assert cart1.total_quantity == 2
 
-    def test_get_total_price(self, user1, cart_product1, cart_product2):
-        assert cart_product1.get_total_price(user1) == 3000
+    def test_cart_total_price(self, cart1, cart_product11, cart_product12):
+        assert float(cart1.total_price) == 3000

@@ -6,4 +6,4 @@ class ProductsConfig(AppConfig):  # apps.AdminConfig
     name = "products"
 
     def ready(self):
-        pass
+        from . import signals

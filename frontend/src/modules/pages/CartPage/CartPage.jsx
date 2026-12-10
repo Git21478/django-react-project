@@ -2,7 +2,6 @@ import styles from "./CartPage.module.css";
 import { useContext, useEffect, useState } from "react";
 import { getCart } from "./apiCartPage";
 import PageTemplate from "../../PageTemplate/PageTemplate";
-import Cart from "./CartProduct/CartProduct";
 import { AppContext } from "../../AppProvider/AppProvider";
 import CartPageSelectAll from "./CartPageSelectAll/CartPageSelectAll";
 import CartProduct from "./CartProduct/CartProduct";
@@ -46,11 +45,7 @@ function CartPage() {
           </div>
 
           <div className={styles.cart_page_summary_section}>
-            <CartPageSummary
-              cart={cart}
-              setCart={setCart}
-              setSelectedCartProductIds={setSelectedCartProductIds}
-            />
+            <CartPageSummary cart={cart} setCart={setCart} />
           </div>
         </div>
       </div>

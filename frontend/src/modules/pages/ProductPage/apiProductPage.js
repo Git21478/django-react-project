@@ -16,13 +16,20 @@ export const getReviews = (
   productPageProductId,
   reviewsOrdering,
   setReviews,
+  setReviewsCount,
+  page = 1,
+  append = false,
 ) => {
-  api
+  return api
     .get(
-      `products/${productPageProductId}/reviews/?ordering=${reviewsOrdering}`,
+      `products/${productPageProductId}/reviews/?ordering=${reviewsOrdering}&page=${page}`,
     )
     .then((res) => {
-      setReviews(res.data.results);
+      const results = res.data.results;
+      setReviews((prev) => (append ? [...prev, ...results] : results));
+      if (setReviewsCount) {
+        setReviewsCount(res.data.count);
+      }
     })
     .catch((error) => console.error(error));
 };

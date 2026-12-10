@@ -1,34 +1,34 @@
 import api from "../../../api";
-import { getUser } from "../../AppProvider/apiAppProvider";
 
 // Profile
 export const getProfile = (setProfile) => {
-  api
+  return api
     .get("profile/me/")
     .then((res) => setProfile(res.data))
     .catch((err) => console.error(err));
 };
 
-export const updateProfile = (
-  phone,
-  city,
-  avatarFile,
-  setProfile,
-  setEditing,
-) => {
-  let profileObject = {
-    phone: phone,
-    city: city,
-  };
+export const updateUser = (email, username, setUser) => {
+  return api
+    .patch("user/me/", { email, username })
+    .then((res) => {
+      setUser(res.data);
+      return res.data;
+    });
+};
+
+export const updateProfile = (phone, city, avatarFile, setProfile) => {
+  const profileData = new FormData();
+  profileData.append("phone", phone ?? "");
+  profileData.append("city", city ?? "");
   if (avatarFile instanceof File) {
-    profileObject["avatar"] = avatarFile;
+    profileData.append("avatar", avatarFile);
   }
 
-  api
-    .patch("profile/me/", profileObject, {
-      headers: { "Content-Type": "multipart/form-data" },
-    })
-    .then((res) => setProfile(res.data))
-    .catch((error) => console.error(error));
-  setEditing(false);
+  return api
+    .patch("profile/me/", profileData)
+    .then((res) => {
+      setProfile(res.data);
+      return res.data;
+    });
 };

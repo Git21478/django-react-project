@@ -28,7 +28,7 @@ export const addFavorite = (productId, setProducts) => {
 export const deleteFavorite = (favoriteId, setProducts) => {
   api
     .delete(`favorites/${favoriteId}/`)
-    .then((res) => {
+    .then(() => {
       setProducts((prevState) => {
         return prevState.map((product) => {
           if (product.favorite_id === favoriteId) {

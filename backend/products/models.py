@@ -72,7 +72,7 @@ class Product(models.Model):
         return self.name
 
     def clean(self):
-        if self.price <= 0:
+        if self.price is not None and self.price <= 0:
             raise ValidationError("Price should be a positive number")
 
     def _get_session_key(self, request):

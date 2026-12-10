@@ -1,19 +1,23 @@
 import api from "../../api";
 
 export const getUser = (setUser, setIsAuthenticated) => {
-  api
+  return api
     .get("user/me/")
     .then((res) => {
       setUser(res.data);
       setIsAuthenticated(true);
+      return res.data;
     })
-    .catch((_) => {
+    .catch(() => {
       setUser(null);
       setIsAuthenticated(false);
     });
 };
 
+let productsRequestSequence = 0;
+
 export const getProducts = (params, { setProducts, setProductsCount }) => {
+  const requestId = ++productsRequestSequence;
   const query = new URLSearchParams();
 
   if (params.page != null) query.set("page", params.page);
@@ -38,10 +42,15 @@ export const getProducts = (params, { setProducts, setProductsCount }) => {
   return api
     .get(`products/?${query.toString()}`)
     .then((res) => {
+      if (requestId !== productsRequestSequence) {
+        return;
+      }
       setProducts(res.data.results);
       setProductsCount(res.data.count);
     })
     .catch((error) => {
-      console.error(error);
+      if (requestId === productsRequestSequence) {
+        console.error(error);
+      }
     });
 };

@@ -1,4 +1,5 @@
 import api from "../../../../api";
+import { getReviews } from "../apiProductPage";
 
 export const createReview = (
   e,
@@ -8,6 +9,7 @@ export const createReview = (
   title,
   content,
   rating,
+  pagination = {},
 ) => {
   e.preventDefault();
   api
@@ -16,12 +18,21 @@ export const createReview = (
       content: content.value,
       rating: rating.value,
     })
-    .then((res) => {
-      setReviews(res.data);
+    .then(() => {
+      getReviews(
+        product_id,
+        reviewsOrdering,
+        setReviews,
+        pagination.setReviewsCount,
+        1,
+        false,
+      );
+      pagination.setReviewsPage?.(1);
     })
     .catch((error) => {
       console.error(error);
-      alert("Вы уже оставляли отзыв на данный товар");
+      const detail = error.response?.data?.detail;
+      alert(detail || "Не удалось опубликовать отзыв");
     })
     .finally(() => {
       title.clear();
@@ -30,11 +41,25 @@ export const createReview = (
     });
 };
 
-export const deleteReview = (review, reviewsOrdering, setReviews) => {
+export const deleteReview = (
+  review,
+  reviewsOrdering,
+  setReviews,
+  setReviewsCount,
+  setReviewsPage,
+) => {
   api
     .delete(`products/reviews/${review.id}/`)
-    .then((res) => {
-      setReviews(res.data);
+    .then(() => {
+      getReviews(
+        review.product_id,
+        reviewsOrdering,
+        setReviews,
+        setReviewsCount,
+        1,
+        false,
+      );
+      setReviewsPage?.(1);
     })
     .catch((error) => console.error(error));
 };

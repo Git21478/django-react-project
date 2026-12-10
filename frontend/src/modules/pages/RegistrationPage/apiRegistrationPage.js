@@ -11,7 +11,7 @@ export const register = (
   e.preventDefault();
   if (password.value === confirmPassword.value) {
     api
-      .post("user/registration/", {
+      .post("registration/", {
         email: email.value,
         username: username.value,
         password: password.value,
@@ -20,7 +20,13 @@ export const register = (
         navigate("/login");
       })
       .catch((error) => {
-        alert(error);
+        const details = error.response?.data;
+        const message =
+          details?.password?.[0] ||
+          details?.email?.[0] ||
+          details?.username?.[0] ||
+          "Не удалось зарегистрироваться";
+        alert(message);
       });
   } else alert("Введёные пароли не совпадают.");
 };

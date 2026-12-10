@@ -17,14 +17,24 @@ function ProductPage() {
   const [category, setCategory] = useState("");
   const [productPageProduct, setProductPageProduct] = useState("");
   const [reviews, setReviews] = useState([]);
+  const [reviewsCount, setReviewsCount] = useState(0);
+  const [reviewsPage, setReviewsPage] = useState(1);
 
   useEffect(() => {
     getProductPageProduct(productPageProductId, setProductPageProduct);
-  }, [reviews]);
+  }, [productPageProductId, reviewsCount]);
 
   useEffect(() => {
-    getReviews(productPageProductId, appData.reviewsOrdering, setReviews);
-  }, [appData.reviewsOrdering]);
+    setReviewsPage(1);
+    getReviews(
+      productPageProductId,
+      appData.reviewsOrdering,
+      setReviews,
+      setReviewsCount,
+      1,
+      false,
+    );
+  }, [productPageProductId, appData.reviewsOrdering]);
 
   useEffect(() => {
     appData.categories &&
@@ -44,7 +54,12 @@ function ProductPage() {
     <PageTemplate>
       <div className={styles.product_page_wrapper}>
         <div>
-          <Link to={`/catalog/${category.slug}`}>{category.name}</Link> {">"}{" "}
+          {category && (
+            <>
+              <Link to={`/catalog/${category.slug}`}>{category.name}</Link>{" "}
+              {">"}{" "}
+            </>
+          )}
           {pageTitle}
         </div>
 
@@ -60,11 +75,19 @@ function ProductPage() {
         <div>
           <div className={styles.product_page_reviews_section}>
             <div>
-              <ReviewCreation
-                product_id={productPageProductId}
-                reviewsOrdering={appData.reviewsOrdering}
-                setReviews={setReviews}
-              />
+              {appData.isAuthenticated ? (
+                <ReviewCreation
+                  product_id={productPageProductId}
+                  reviewsOrdering={appData.reviewsOrdering}
+                  setReviews={setReviews}
+                  setReviewsCount={setReviewsCount}
+                  setReviewsPage={setReviewsPage}
+                />
+              ) : (
+                <p>
+                  <Link to="/login">Войдите</Link>, чтобы оставить отзыв.
+                </p>
+              )}
             </div>
 
             <div className={styles.product_page_sorting_and_reviews_section}>
@@ -79,12 +102,33 @@ function ProductPage() {
                   reviews.map((review) => (
                     <Review
                       review={review}
-                      userId={appData.userId}
+                      userId={appData.user?.id}
                       reviewsOrdering={appData.reviewsOrdering}
                       setReviews={setReviews}
+                      setReviewsCount={setReviewsCount}
+                      setReviewsPage={setReviewsPage}
                       key={review.id}
                     />
                   ))}
+
+                {reviews.length < reviewsCount && (
+                  <button
+                    onClick={() => {
+                      const nextPage = reviewsPage + 1;
+                      getReviews(
+                        productPageProductId,
+                        appData.reviewsOrdering,
+                        setReviews,
+                        setReviewsCount,
+                        nextPage,
+                        true,
+                      );
+                      setReviewsPage(nextPage);
+                    }}
+                  >
+                    Показать ещё отзывы
+                  </button>
+                )}
               </div>
             </div>
           </div>

@@ -4,7 +4,14 @@ import { deleteReview } from "../../../pages/ProductPage/Review/apiReview";
 import { showRatingStars } from "./utilsReview.jsx";
 import delete_icon from "../../../../assets/icons/delete.png";
 
-function Review({ review, userId, reviewsOrdering, setReviews }) {
+function Review({
+  review,
+  userId,
+  reviewsOrdering,
+  setReviews,
+  setReviewsCount,
+  setReviewsPage,
+}) {
   const [isAllowed, setIsAllowed] = useState(false);
   const formattedDate = new Date(review.created_at).toLocaleDateString("en-US");
 
@@ -33,7 +40,15 @@ function Review({ review, userId, reviewsOrdering, setReviews }) {
               className={styles.delete_icon}
               src={delete_icon}
               alt="Delete icon"
-              onClick={() => deleteReview(review, reviewsOrdering, setReviews)}
+              onClick={() =>
+                deleteReview(
+                  review,
+                  reviewsOrdering,
+                  setReviews,
+                  setReviewsCount,
+                  setReviewsPage,
+                )
+              }
             />
           )}
         </div>

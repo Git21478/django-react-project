@@ -1,8 +1,11 @@
+from types import SimpleNamespace
+
 import pytest
+from django.contrib.auth.models import AnonymousUser
 from django.urls import reverse
 from rest_framework.test import APIClient
 
-from products.models import Brand, CartProduct, Category, Favorite, Product, Review
+from products.models import Brand, Cart, CartProduct, Category, Favorite, Product, Review
 from users.models import User
 
 
@@ -20,6 +23,20 @@ def api_client(db):
 def api_auth_client(db, api_client, user1):
     api_client.force_authenticate(user=user1)
     return api_client
+
+@pytest.fixture
+def auth_request(user1):
+    return SimpleNamespace(
+        user=user1,
+        session=SimpleNamespace(session_key="test-session"),
+    )
+
+@pytest.fixture
+def anonymous_request():
+    return SimpleNamespace(
+        user=AnonymousUser(),
+        session=SimpleNamespace(session_key=None),
+    )
 
 @pytest.fixture
 def brand1(db):
@@ -69,23 +86,26 @@ def favorite_product22(db, user2, product2):
     return Favorite.objects.create(user=user2, product=product2)
 
 @pytest.fixture
-def cart_product11(db, user1, product1):
-    return CartProduct.objects.create(user=user1, product=product1)
+def cart1(db, user1):
+    cart, _ = Cart.objects.get_or_create(user=user1)
+    return cart
 @pytest.fixture
-def cart_product12(db, user1, product2):
-    return CartProduct.objects.create(user=user1, product=product2)
+def cart2(db, user2):
+    cart, _ = Cart.objects.get_or_create(user=user2)
+    return cart
+
 @pytest.fixture
-def cart_product21(db, user2, product1):
-    return CartProduct.objects.create(user=user2, product=product1)
+def cart_product11(db, cart1, product1):
+    return CartProduct.objects.create(cart=cart1, product=product1)
 @pytest.fixture
-def cart_product22(db, user2, product2):
-    return CartProduct.objects.create(user=user2, product=product2)
+def cart_product12(db, cart1, product2):
+    return CartProduct.objects.create(cart=cart1, product=product2)
 @pytest.fixture
-def anonymous_cart_product22(db, user2, product2):
-    return CartProduct.objects.create(user=user2, product=product2)
+def cart_product21(db, cart2, product1):
+    return CartProduct.objects.create(cart=cart2, product=product1)
 @pytest.fixture
-def anonymous_cart_product22(db, user2, product2):
-    return CartProduct.objects.create(user=user2, product=product2)
+def cart_product22(db, cart2, product2):
+    return CartProduct.objects.create(cart=cart2, product=product2)
 
 @pytest.fixture
 def url_category1(db, category1):
@@ -117,30 +137,45 @@ def url_review_detail(db, review1):
 
 @pytest.fixture
 def url_favorite_product_list(db):
-    return reverse("favorite-product-list")
+    return reverse("favorite-list")
 @pytest.fixture
 def url_favorite_product_detail(db):
     def _get_url(pk):
-        return reverse("favorite-product-detail", kwargs={"pk": pk})
+        return reverse("favorite-detail", kwargs={"pk": pk})
     return _get_url
 @pytest.fixture
 def url_favorite_product_delete_multiple(db):
     def _get_url(*ids):
         ids_str = ",".join(str(id) for id in ids)
-        return f"{reverse("favorite-product-delete-multiple")}?ids={ids_str}"
+        return f'{reverse("favorite-delete-multiple")}?ids={ids_str}'
     return _get_url
 
 @pytest.fixture
 def url_cart_product_list(db):
-    return reverse("cart-product-list")
+    return reverse("cart-list")
 @pytest.fixture
-def url_cart_product_detail(db):
-    def _get_url(pk):
-        return reverse("cart-product-detail", kwargs={"pk": pk})
+def url_cart_product_add(db):
+    return reverse("cart-add-product")
+@pytest.fixture
+def url_cart_product_update(db):
+    def _get_url(product_id):
+        return reverse(
+            "cart-update-product", kwargs={"product_id": product_id}
+        )
+    return _get_url
+@pytest.fixture
+def url_cart_product_remove(db):
+    def _get_url(product_id):
+        return reverse(
+            "cart-remove-product", kwargs={"product_id": product_id}
+        )
     return _get_url
 @pytest.fixture
 def url_cart_product_delete_multiple(db):
-    def _get_url(*ids):
-        ids_str = ",".join(str(id) for id in ids)
-        return f"{reverse("cart-product-delete-multiple")}?ids={ids_str}"
-    return _get_url
+    return reverse("cart-delete-multiple")
+@pytest.fixture
+def url_cart_product_clear(db):
+    return reverse("cart-clear-cart")
+@pytest.fixture
+def url_cart_product_migrate(db):
+    return reverse("cart-migrate-to-user")

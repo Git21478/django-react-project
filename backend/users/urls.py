@@ -26,5 +26,4 @@ urlpatterns = [
         views.CustomResetPasswordValidateTokenView.as_view(),
         name="password-reset-validate",
     ),
-    path("files/<path:file_path>", views.S3FileView.as_view(), name="s3-file"),
 ]

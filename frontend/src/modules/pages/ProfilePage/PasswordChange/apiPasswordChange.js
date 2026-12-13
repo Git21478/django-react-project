@@ -22,10 +22,17 @@ export const changePassword = (
       })
       .then((res) => {
         if (res.status === 200) {
-          localStorage.clear();
-          navigate("/login");
+          navigate("/profile");
         } else alert("Ошибка при попытке изменения пароля.");
       })
-      .catch((error) => alert(error));
+      .catch((error) => {
+        const data = error.response?.data;
+        const detail =
+          data?.detail ||
+          (data && typeof data === "object"
+            ? Object.values(data).flat()[0]
+            : null);
+        alert(detail || "Ошибка при попытке изменения пароля.");
+      });
   }
 };

@@ -8,7 +8,100 @@ from users.models import Profile, User
 pytestmark = pytest.mark.django_db
 
 
+class TestLogin:
+    def test_inactive_user_cannot_login(self, api_client, user1):
+        user1.is_active = False
+        user1.save(update_fields=["is_active"])
+
+        response = api_client.post(
+            reverse("login"),
+            {"email": user1.email, "password": "testpassword123"},
+            format="json",
+        )
+
+        assert response.status_code == status.HTTP_401_UNAUTHORIZED
+
+    def test_login_email_is_case_insensitive(self, api_client, user1):
+        response = api_client.post(
+            reverse("login"),
+            {"email": user1.email.upper(), "password": "testpassword123"},
+            format="json",
+        )
+
+        assert response.status_code == status.HTTP_200_OK
+
+    def test_registration_normalizes_email(self, api_client):
+        response = api_client.post(
+            reverse("registration"),
+            {
+                "username": "caseuser",
+                "email": "Case.User@Mail.RU",
+                "password": "StrongPass!123",
+            },
+            format="json",
+        )
+
+        assert response.status_code == status.HTTP_201_CREATED
+        assert User.objects.get(username="caseuser").email == (
+            "case.user@mail.ru"
+        )
+
+    def test_registration_rejects_case_insensitive_duplicate(
+        self, api_client, user1
+    ):
+        response = api_client.post(
+            reverse("registration"),
+            {
+                "username": "duplicateuser",
+                "email": user1.email.upper(),
+                "password": "StrongPass!123",
+            },
+            format="json",
+        )
+
+        assert response.status_code == status.HTTP_400_BAD_REQUEST
+        assert "email" in response.data
+
+
 class TestCurrentUser:
+    def test_patch_password_keeps_session(self, api_client, user1):
+        login_response = api_client.post(
+            reverse("login"),
+            {"email": user1.email, "password": "testpassword123"},
+            format="json",
+        )
+        assert login_response.status_code == status.HTTP_200_OK
+
+        response = api_client.patch(
+            reverse("current-user"),
+            {"password": "NewStrongPass!123"},
+            format="json",
+        )
+
+        assert response.status_code == status.HTTP_200_OK
+        assert api_client.get(reverse("current-user")).status_code == (
+            status.HTTP_200_OK
+        )
+
+    def test_patch_username_keeps_session(self, api_client, user1):
+        login_response = api_client.post(
+            reverse("login"),
+            {"email": user1.email, "password": "testpassword123"},
+            format="json",
+        )
+        assert login_response.status_code == status.HTTP_200_OK
+
+        response = api_client.patch(
+            reverse("current-user"),
+            {"username": "renamed_user"},
+            format="json",
+        )
+
+        assert response.status_code == status.HTTP_200_OK
+        assert api_client.get(reverse("current-user")).status_code == (
+            status.HTTP_200_OK
+        )
+
     def test_patch_password_stores_hash(self, api_auth_client, user1):
         url = reverse("current-user")
 
@@ -143,3 +236,25 @@ class TestPasswordChange:
         assert "new_password" in response.data
         user1.refresh_from_db()
         assert user1.check_password("testpassword123")
+
+    def test_password_change_keeps_session(self, api_client, user1):
+        login_response = api_client.post(
+            reverse("login"),
+            {"email": user1.email, "password": "testpassword123"},
+            format="json",
+        )
+        assert login_response.status_code == status.HTTP_200_OK
+
+        response = api_client.put(
+            reverse("password-change"),
+            {
+                "old_password": "testpassword123",
+                "new_password": "NewStrongPass!123",
+            },
+            format="json",
+        )
+
+        assert response.status_code == status.HTTP_200_OK
+        assert api_client.get(reverse("current-user")).status_code == (
+            status.HTTP_200_OK
+        )

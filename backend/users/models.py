@@ -1,7 +1,31 @@
+from django.contrib.auth.models import UserManager as DjangoUserManager
 from django.core.validators import RegexValidator
 from django.db import models
 
 from .custom_classes import AbstractUser
+
+
+class EmailUserManager(DjangoUserManager):
+    def get_by_natural_key(self, username):
+        if not username or not username.strip():
+            raise self.model.DoesNotExist
+
+        normalized = username.strip()
+        lookup = {self.model.USERNAME_FIELD: normalized.lower()}
+        user = self.filter(**lookup).first()
+        if user is not None:
+            return user
+
+        matches = list(
+            self.filter(
+                **{f"{self.model.USERNAME_FIELD}__iexact": normalized}
+            )[:2]
+        )
+        if not matches:
+            raise self.model.DoesNotExist
+        if len(matches) > 1:
+            raise self.model.DoesNotExist
+        return matches[0]
 
 
 class User(AbstractUser):
@@ -9,6 +33,18 @@ class User(AbstractUser):
 
     USERNAME_FIELD = "email"
     REQUIRED_FIELDS = ["username"]
+
+    objects = EmailUserManager()
+
+    def clean(self):
+        super().clean()
+        if self.email:
+            self.email = self.email.strip().lower()
+
+    def save(self, *args, **kwargs):
+        if self.email:
+            self.email = self.email.strip().lower()
+        super().save(*args, **kwargs)
 
     def __str__(self):
         return self.username

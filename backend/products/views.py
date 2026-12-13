@@ -186,15 +186,20 @@ class ReviewListCreate(generics.ListCreateAPIView):
     ordering_fields = ["created_at", "rating"]
     ordering = ["-created_at", "id"]
 
+    def get_product(self):
+        return get_object_or_404(
+            Product, pk=self.kwargs.get("product_id")
+        )
+
     def get_queryset(self):
         return Review.objects.select_related("author").filter(
-            product=self.kwargs.get("product_id"),
+            product=self.get_product(),
         )
 
     def perform_create(self, serializer):
         serializer.save(
             author=self.request.user,
-            product_id=self.kwargs.get("product_id"),
+            product=self.get_product(),
         )
 
     def create(self, request, *args, **kwargs):
@@ -224,12 +229,13 @@ class FavoriteViewSet(ModelViewSet):
     permission_classes = [AllowAny]
 
     def get_queryset(self):
+        queryset = Favorite.objects.select_related("product")
         if self.request.user.is_authenticated:
-            return Favorite.objects.filter(user=self.request.user)
+            return queryset.filter(user=self.request.user)
 
         session_key = self.request.session.session_key
         if session_key:
-            return Favorite.objects.filter(session_key=session_key, user__isnull=True)
+            return queryset.filter(session_key=session_key, user__isnull=True)
 
         return Favorite.objects.none()
 
@@ -238,8 +244,25 @@ class FavoriteViewSet(ModelViewSet):
             return FavoriteCreateSerializer
         return FavoriteSerializer
 
+    def _cart_product_ids(self):
+        if self.request.user.is_authenticated:
+            queryset = CartProduct.objects.filter(
+                cart__user=self.request.user
+            )
+        else:
+            session_key = self.request.session.session_key
+            if not session_key:
+                return {}
+            queryset = CartProduct.objects.filter(
+                cart__session_key=session_key,
+                cart__user__isnull=True,
+            )
+        return dict(queryset.values_list("product_id", "id"))
+
     def get_serializer_context(self):
-        return {"request": self.request}
+        context = super().get_serializer_context()
+        context["cart_product_ids_by_product"] = self._cart_product_ids()
+        return context
 
     def perform_create(self, serializer):
         request = self.request
@@ -341,9 +364,7 @@ class CartViewSet(GenericViewSet):
     serializer_class = CartSerializer
 
     def get_queryset(self):
-        base_queryset = Cart.objects.prefetch_related(
-            "products__product__brand", "products__product__category"
-        )
+        base_queryset = Cart.objects.prefetch_related("products__product")
         if self.request.user.is_authenticated:
             return base_queryset.filter(user=self.request.user)
 
@@ -354,21 +375,44 @@ class CartViewSet(GenericViewSet):
 
     def get_object(self):
         request = self.request
+        if not request.user.is_authenticated:
+            if not request.session.session_key:
+                request.session.create()
+
+        queryset = self.get_queryset()
         if request.user.is_authenticated:
-            cart, _ = Cart.objects.get_or_create(user=request.user)
-            return cart
+            cart, _ = queryset.get_or_create(user=request.user)
+        else:
+            cart, _ = queryset.get_or_create(
+                session_key=request.session.session_key, user__isnull=True
+            )
 
-        if not request.session.session_key:
-            request.session.create()
-
-        cart, _ = Cart.objects.get_or_create(
-            session_key=request.session.session_key, user__isnull=True
-        )
         return cart
+
+    def _reload_cart(self, cart):
+        return self.get_queryset().get(pk=cart.pk)
+
+    def _favorite_ids(self):
+        if self.request.user.is_authenticated:
+            queryset = Favorite.objects.filter(user=self.request.user)
+        else:
+            session_key = self.request.session.session_key
+            if not session_key:
+                return {}
+            queryset = Favorite.objects.filter(
+                session_key=session_key,
+                user__isnull=True,
+            )
+        return dict(queryset.values_list("product_id", "id"))
+
+    def get_serializer_context(self):
+        context = super().get_serializer_context()
+        context["favorite_ids_by_product"] = self._favorite_ids()
+        return context
 
     def list(self, request, *args, **kwargs):
         cart = self.get_object()
-        serializer = self.get_serializer(cart, context={"request": request})
+        serializer = self.get_serializer(cart)
         return Response(serializer.data)
 
     @action(detail=False, methods=["post"], url_path="add")
@@ -394,7 +438,10 @@ class CartViewSet(GenericViewSet):
                 cart_product.save()
 
             return Response(
-                CartProductSerializer(cart_product, context={"request": request}).data,
+                CartProductSerializer(
+                    cart_product,
+                    context=self.get_serializer_context(),
+                ).data,
                 status=status.HTTP_201_CREATED,
             )
 
@@ -414,7 +461,8 @@ class CartViewSet(GenericViewSet):
         cart_product.quantity = quantity_serializer.validated_data["quantity"]
         cart_product.save(update_fields=["quantity"])
 
-        cart_serializer = self.get_serializer(cart, context={"request": request})
+        cart = self._reload_cart(cart)
+        cart_serializer = self.get_serializer(cart)
         return Response(cart_serializer.data, status=status.HTTP_200_OK)
 
     @action(detail=False, methods=["delete"], url_path="remove/(?P<product_id>\\d+)")
@@ -427,7 +475,8 @@ class CartViewSet(GenericViewSet):
         )
         cart_product.delete()
 
-        serializer = self.get_serializer(cart, context={"request": request})
+        cart = self._reload_cart(cart)
+        serializer = self.get_serializer(cart)
         return Response(serializer.data, status=status.HTTP_200_OK)
 
     @action(detail=False, methods=["delete"], url_path="delete-multiple")
@@ -439,7 +488,8 @@ class CartViewSet(GenericViewSet):
             id__in=cart_product_ids,
         ).delete()
 
-        serializer = self.get_serializer(cart, context={"request": request})
+        cart = self._reload_cart(cart)
+        serializer = self.get_serializer(cart)
         return Response(serializer.data, status=status.HTTP_200_OK)
 
     @action(detail=False, methods=["delete"], url_path="clear")
@@ -447,7 +497,8 @@ class CartViewSet(GenericViewSet):
         cart = self.get_object()
         CartProduct.objects.filter(cart=cart).delete()
 
-        serializer = self.get_serializer(cart, context={"request": request})
+        cart = self._reload_cart(cart)
+        serializer = self.get_serializer(cart)
         return Response(serializer.data, status=status.HTTP_200_OK)
 
     @action(detail=False, methods=["post"], url_path="migrate")
@@ -474,5 +525,6 @@ class CartViewSet(GenericViewSet):
                 status=status.HTTP_200_OK,
             )
 
-        serializer = self.get_serializer(user_cart, context={"request": request})
+        user_cart = self._reload_cart(user_cart)
+        serializer = self.get_serializer(user_cart)
         return Response(serializer.data, status=status.HTTP_200_OK)

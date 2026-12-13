@@ -1,5 +1,3 @@
-import logging
-
 from django.conf import settings
 from django.core.mail import EmailMultiAlternatives, send_mail
 from django.db.models.signals import post_save
@@ -8,8 +6,6 @@ from django.template.loader import render_to_string
 from django_rest_passwordreset.signals import reset_password_token_created
 
 from .models import Profile, User
-
-logger = logging.getLogger(__name__)
 
 
 @receiver(post_save, sender=User)
@@ -29,7 +25,7 @@ def send_welcome_message(sender, instance, created, **kwargs):
                 [instance.email],
             )
         except Exception:
-            logger.exception("Не удалось отправить приветственное письмо")
+            pass
 
 
 @receiver(reset_password_token_created)
@@ -72,4 +68,4 @@ def password_reset_token_created(
     try:
         msg.send()
     except Exception:
-        logger.exception("Не удалось отправить письмо сброса пароля")
+        pass

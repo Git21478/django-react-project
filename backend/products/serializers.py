@@ -60,12 +60,18 @@ class ProductSerializer(serializers.ModelSerializer):
     def get_favorite_id(self, obj):
         if hasattr(obj, "annotated_favorite_id"):
             return obj.annotated_favorite_id
+        favorite_ids = self.context.get("favorite_ids_by_product")
+        if favorite_ids is not None:
+            return favorite_ids.get(obj.id)
         request = self.context.get("request")
         return obj.get_favorite_id(request) if request else None
 
     def get_cart_product_id(self, obj):
         if hasattr(obj, "annotated_cart_product_id"):
             return obj.annotated_cart_product_id
+        cart_product_ids = self.context.get("cart_product_ids_by_product")
+        if cart_product_ids is not None:
+            return cart_product_ids.get(obj.id)
         request = self.context.get("request")
         return obj.get_cart_product_id(request) if request else None
 
@@ -128,6 +134,10 @@ class FavoriteSerializer(serializers.ModelSerializer):
         model = Favorite
         fields = ["id", "product", "created_at"]
 
+    def to_representation(self, instance):
+        instance.product.annotated_favorite_id = instance.id
+        return super().to_representation(instance)
+
 
 class FavoriteCreateSerializer(serializers.ModelSerializer):
     product_id = serializers.PrimaryKeyRelatedField(
@@ -178,6 +188,10 @@ class CartProductSerializer(serializers.ModelSerializer):
     class Meta:
         model = CartProduct
         fields = ["id", "product", "quantity", "total_price"]
+
+    def to_representation(self, instance):
+        instance.product.annotated_cart_product_id = instance.id
+        return super().to_representation(instance)
 
 
 class AddToCartSerializer(serializers.Serializer):

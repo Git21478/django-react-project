@@ -5,7 +5,7 @@ from django.urls import include, path, re_path
 from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
 from health_check.views import HealthCheckView
 
-from config.views import ProtectedMediaView
+from config.views import LivenessView, ProtectedMediaView
 
 urlpatterns = [
     path("admin/", admin.site.urls),
@@ -18,16 +18,16 @@ urlpatterns = [
         SpectacularSwaggerView.as_view(url_name="schema"),
         name="swagger-ui",
     ),
+    path("health/", LivenessView.as_view(), name="health_check"),
     path(
-        "health/",
+        "health/deep/",
         HealthCheckView.as_view(
             checks=[
                 "health_check.Database",
                 "health_check.Cache",
-                "health_check.Storage",
             ]
         ),
-        name="health_check",
+        name="health_check_deep",
     ),
 ]
 

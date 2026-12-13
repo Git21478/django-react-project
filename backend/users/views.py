@@ -1,4 +1,9 @@
-from django.contrib.auth import authenticate, login, logout
+from django.contrib.auth import (
+    authenticate,
+    login,
+    logout,
+    update_session_auth_hash,
+)
 from django_rest_passwordreset.views import (
     ResetPasswordConfirm,
     ResetPasswordRequestToken,
@@ -39,6 +44,12 @@ class CurrentUserView(generics.RetrieveUpdateDestroyAPIView):
 
     def get_object(self):
         return self.request.user
+
+    def perform_update(self, serializer):
+        password_changed = "password" in serializer.validated_data
+        user = serializer.save()
+        if password_changed:
+            update_session_auth_hash(self.request._request, user)
 
 
 # Profile
@@ -103,13 +114,18 @@ class PasswordChangeView(generics.UpdateAPIView):
         serializer = self.get_serializer(data=request.data)
 
         if serializer.is_valid():
-            if not self.object.check_password(serializer.data.get("old_password")):
+            if not self.object.check_password(
+                serializer.validated_data.get("old_password")
+            ):
                 return Response(
                     {"old_password": ["Wrong password."]},
                     status=status.HTTP_400_BAD_REQUEST,
                 )
-            self.object.set_password(serializer.data.get("new_password"))
+            self.object.set_password(
+                serializer.validated_data.get("new_password")
+            )
             self.object.save()
+            update_session_auth_hash(request._request, self.object)
             response = {
                 "status": "success",
                 "code": status.HTTP_200_OK,

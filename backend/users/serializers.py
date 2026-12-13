@@ -17,6 +17,15 @@ class UserSerializer(serializers.ModelSerializer):
         fields = ["id", "email", "username", "password", "is_admin"]
         extra_kwargs = {"password": {"write_only": True}}
 
+    def to_internal_value(self, data):
+        if "email" in data and isinstance(data["email"], str):
+            data = data.copy()
+            data["email"] = data["email"].strip().lower()
+        return super().to_internal_value(data)
+
+    def validate_email(self, value):
+        return value.strip().lower()
+
     def validate(self, attrs):
         password = attrs.get("password")
         if password:
@@ -81,3 +90,6 @@ class PasswordChangeSerializer(serializers.Serializer):
 class LoginSerializer(serializers.Serializer):
     email = serializers.EmailField()
     password = serializers.CharField(write_only=True, style={"input_type": "password"})
+
+    def validate_email(self, value):
+        return value.strip().lower()

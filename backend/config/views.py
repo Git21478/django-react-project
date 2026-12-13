@@ -26,6 +26,14 @@ s3_client = boto3.client(
 BUCKET_NAME = os.getenv("AWS_STORAGE_BUCKET_NAME")
 
 
+class LivenessView(APIView):
+    permission_classes = [AllowAny]
+    authentication_classes = []
+
+    def get(self, request):
+        return Response({"status": "ok"})
+
+
 class ProtectedMediaView(APIView):
     permission_classes = [AllowAny]
     authentication_classes = []

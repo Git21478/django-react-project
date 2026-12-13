@@ -204,6 +204,25 @@ class TestReviewListCreate:
 
         assert response.status_code == status.HTTP_400_BAD_REQUEST
 
+    def test_create_review_nonexistent_product(self, api_auth_client):
+        url = reverse(
+            "product-review-list-create",
+            kwargs={"product_id": 999999},
+        )
+        data = {"rating": 4, "title": "Good product", "content": "content1"}
+        response = api_auth_client.post(url, data, format="json")
+
+        assert response.status_code == status.HTTP_404_NOT_FOUND
+
+    def test_list_reviews_nonexistent_product(self, api_client):
+        url = reverse(
+            "product-review-list-create",
+            kwargs={"product_id": 999999},
+        )
+        response = api_client.get(url)
+
+        assert response.status_code == status.HTTP_404_NOT_FOUND
+
 class TestReviewRetrieveUpdateDestroy:
     #retrieve
     def test_retrieve_review_unauthenticated(self, api_client, review1, url_review_detail):    

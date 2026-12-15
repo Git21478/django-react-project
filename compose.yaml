@@ -21,6 +21,11 @@ services:
     environment:
       - POSTGRES_HOST=database
       - SEED_DB=${SEED_DB:-true}
+      - PAYMENTS_MODE=${PAYMENTS_MODE:-mock}
+      - YOOKASSA_API_URL=${YOOKASSA_API_URL:-http://mock-yookassa:8080}
+      - YOOKASSA_SHOP_ID=${YOOKASSA_SHOP_ID:-mock_shop}
+      - YOOKASSA_SECRET_KEY=${YOOKASSA_SECRET_KEY:-mock_secret}
+      - YOOKASSA_RETURN_URL=${YOOKASSA_RETURN_URL:-http://localhost/orders/{token}}
     depends_on:
       database:
         condition: service_healthy
@@ -30,6 +35,10 @@ services:
         condition: service_healthy
       minio-client:
         condition: service_completed_successfully
+      rabbitmq:
+        condition: service_healthy
+      mock-yookassa:
+        condition: service_started
     restart: unless-stopped
     networks:
       - app-network
@@ -45,6 +54,90 @@ services:
     expose:
       - 8000
   
+  rabbitmq:
+    container_name: rabbitmq-container
+    image: rabbitmq:3.13-management-alpine
+    hostname: rabbitmq
+    restart: unless-stopped
+    environment:
+      - RABBITMQ_DEFAULT_USER=${RABBITMQ_DEFAULT_USER:-djangostore}
+      - RABBITMQ_DEFAULT_PASS=${RABBITMQ_DEFAULT_PASS:-djangostore_password}
+    ports:
+      - "127.0.0.1:15672:15672"
+    expose:
+      - 5672
+    networks:
+      - app-network
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD-SHELL", "su-exec rabbitmq rabbitmq-diagnostics -q check_running"]
+      interval: 10s
+      timeout: 10s
+      retries: 12
+      start_period: 60s
+
+  celery-worker:
+    container_name: celery-worker-container
+    build: ./backend
+    command: celery -A config worker -l info -Q default
+    env_file: .env
+    environment:
+      - POSTGRES_HOST=database
+      - PAYMENTS_MODE=${PAYMENTS_MODE:-mock}
+      - YOOKASSA_API_URL=${YOOKASSA_API_URL:-http://mock-yookassa:8080}
+      - YOOKASSA_SHOP_ID=${YOOKASSA_SHOP_ID:-mock_shop}
+      - YOOKASSA_SECRET_KEY=${YOOKASSA_SECRET_KEY:-mock_secret}
+      - YOOKASSA_RETURN_URL=${YOOKASSA_RETURN_URL:-http://localhost/orders/{token}}
+    depends_on:
+      database:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - app-network
+    volumes:
+      - ./backend:/app
+
+  celery-beat:
+    container_name: celery-beat-container
+    build: ./backend
+    command: celery -A config beat -l info --schedule=/tmp/celerybeat-schedule
+    env_file: .env
+    environment:
+      - POSTGRES_HOST=database
+    depends_on:
+      database:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - app-network
+    volumes:
+      - ./backend:/app
+
+  mock-yookassa:
+    container_name: mock-yookassa-container
+    build: ./mock_services/yookassa
+    restart: unless-stopped
+    environment:
+      - MOCK_SHOP_ID=${YOOKASSA_SHOP_ID:-mock_shop}
+      - MOCK_SECRET_KEY=${YOOKASSA_SECRET_KEY:-mock_secret}
+      - MOCK_PUBLIC_URL=${MOCK_PUBLIC_URL:-http://localhost/mock-pay}
+      - YOOKASSA_WEBHOOK_URL=${YOOKASSA_WEBHOOK_URL:-http://backend:8000/api/payments/webhook/}
+      - MOCK_YOOKASSA_AUTO_CONFIRM=${MOCK_YOOKASSA_AUTO_CONFIRM:-false}
+      - MOCK_YOOKASSA_AUTO_CONFIRM_DELAY=${MOCK_YOOKASSA_AUTO_CONFIRM_DELAY:-3}
+    expose:
+      - 8080
+    networks:
+      - app-network
+
   database:
     container_name: database-container
     image: postgres:17.5-alpine3.22
@@ -160,6 +253,8 @@ services:
         condition: service_healthy
       minio:
         condition: service_started
+      mock-yookassa:
+        condition: service_started
     restart: unless-stopped
 
 networks:
@@ -172,3 +267,4 @@ volumes:
   minio_data:
   redis_data:
   redisinsight_data:
+  rabbitmq_data:

@@ -5,10 +5,15 @@ import favorites_1_icon from "../../../assets/icons/favorites_1.png";
 import { pluralize } from "./utilsProduct.js";
 import { addCartProduct, addFavorite, deleteFavorite } from "./apiProduct.js";
 import { Link } from "react-router-dom";
+import { useContext } from "react";
+import { AppContext } from "../../AppProvider/AppProvider";
+import { convertFromRub, formatPrice, formatRub } from "../../../utils/currency";
 
 function Product({ product, setProducts }) {
+  const { currency, rates } = useContext(AppContext);
   const pluralizedReviews =
     product && pluralize(["отзыв", "отзыва", "отзывов"], product.review_count);
+  const convertedPrice = convertFromRub(product.price, currency, rates);
 
   return (
     <div className={styles.product_container}>
@@ -23,7 +28,14 @@ function Product({ product, setProducts }) {
               <Link to={`/products/${product.id}`}>{product.name}</Link>
             </h2>
             <h2 className={styles.product_title_price}>
-              {product.price} &#8381;
+              {currency === "RUB" || convertedPrice === null
+                ? formatRub(product.price)
+                : formatPrice(convertedPrice, currency)}
+              {currency !== "RUB" && convertedPrice !== null && (
+                <span className={styles.product_price_original}>
+                  ≈ {formatRub(product.price)}
+                </span>
+              )}
             </h2>
           </div>
           <p className={styles.product_description}>{product.description}</p>

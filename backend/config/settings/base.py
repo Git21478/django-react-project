@@ -1,5 +1,6 @@
 import os
 from pathlib import Path
+from urllib.parse import quote
 
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
 
@@ -45,6 +46,8 @@ SPECTACULAR_SETTINGS = {
         {"name": "Бренды"},
         {"name": "Избранные товары"},
         {"name": "Корзины"},
+        {"name": "Заказы"},
+        {"name": "Интеграции"},
     ],
 }
 
@@ -57,6 +60,8 @@ INSTALLED_APPS = [
     "django.contrib.staticfiles",
     "users.apps.UsersConfig",
     "products.apps.ProductsConfig",
+    "orders.apps.OrdersConfig",
+    "integrations.apps.IntegrationsConfig",
     "rest_framework",
     "corsheaders",
     "django_cleanup",
@@ -164,3 +169,57 @@ AWS_S3_REGION_NAME = "ru-central1"
 AWS_S3_URL_EXPIRATION = 900
 AWS_S3_SIGNATURE_VERSION = "s3v4"
 AWS_S3_ADDRESSING_STYLE = "path"
+
+CURRENCY_RATES_URL = os.getenv(
+    "CURRENCY_RATES_URL",
+    "https://www.cbr.ru/scripts/XML_daily.asp",
+)
+CURRENCY_RATES_TIMEOUT = float(os.getenv("CURRENCY_RATES_TIMEOUT", "5"))
+CURRENCY_RATES_CACHE_TTL = int(os.getenv("CURRENCY_RATES_CACHE_TTL", "7200"))
+
+PAYMENTS_MODE = os.getenv("PAYMENTS_MODE", "mock")
+YOOKASSA_API_URL = os.getenv("YOOKASSA_API_URL", "http://mock-yookassa:8080")
+YOOKASSA_SHOP_ID = os.getenv("YOOKASSA_SHOP_ID", "mock_shop")
+YOOKASSA_SECRET_KEY = os.getenv("YOOKASSA_SECRET_KEY", "mock_secret")
+YOOKASSA_TIMEOUT = float(os.getenv("YOOKASSA_TIMEOUT", "10"))
+YOOKASSA_RETURN_URL = os.getenv(
+    "YOOKASSA_RETURN_URL",
+    "http://localhost/orders/{token}",
+)
+
+RABBITMQ_USER = os.getenv("RABBITMQ_DEFAULT_USER", "djangostore")
+RABBITMQ_PASSWORD = os.getenv("RABBITMQ_DEFAULT_PASS", "djangostore_password")
+CELERY_BROKER_URL = os.getenv(
+    "CELERY_BROKER_URL",
+    "amqp://{}:{}@rabbitmq:5672//".format(
+        quote(RABBITMQ_USER, safe=""),
+        quote(RABBITMQ_PASSWORD, safe=""),
+    ),
+)
+_redis_default = os.getenv("REDIS_LOCATION_DEFAULT", "redis://redis:6379/0")
+CELERY_RESULT_BACKEND = os.getenv(
+    "CELERY_RESULT_BACKEND",
+    _redis_default.rsplit("/", 1)[0] + "/3"
+    if "/" in _redis_default
+    else "redis://redis:6379/3",
+)
+CELERY_TASK_ALWAYS_EAGER = os.getenv("CELERY_TASK_ALWAYS_EAGER", "False").lower() in (
+    "true",
+    "1",
+)
+CELERY_TASK_EAGER_PROPAGATES = CELERY_TASK_ALWAYS_EAGER
+CELERY_TASK_ACKS_LATE = True
+CELERY_TASK_DEFAULT_QUEUE = "default"
+CELERY_WORKER_PREFETCH_MULTIPLIER = 1
+CELERY_TASK_REJECT_ON_WORKER_LOST = True
+CELERY_TIMEZONE = TIME_ZONE
+CELERY_BEAT_SCHEDULE = {
+    "refresh-currency-rates": {
+        "task": "integrations.tasks.refresh_currency_rates",
+        "schedule": 3600.0,
+    },
+    "reconcile-pending-payments": {
+        "task": "orders.tasks.reconcile_pending_payments",
+        "schedule": 60.0,
+    },
+}

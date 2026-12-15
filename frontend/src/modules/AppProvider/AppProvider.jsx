@@ -2,7 +2,9 @@ import React, { useEffect, useState } from "react";
 import { getCategories } from "../components/Sidebar/apiSidebar";
 import { createPages } from "./utilsAppProvider";
 import { getUser, getProducts } from "./apiAppProvider";
+import { getRates } from "./apiRates";
 import { getProfile } from "../pages/ProfilePage/apiProfilePage";
+import { CURRENCIES } from "../../utils/currency";
 
 export const AppContext = React.createContext();
 
@@ -33,6 +35,11 @@ function AppProvider({ children }) {
   const [priceMin, setPriceMin] = useState("");
   const [priceMax, setPriceMax] = useState("");
   const [brandIds, setBrandIds] = useState([]);
+  const [rates, setRates] = useState({ base: "RUB", rates: {} });
+  const [currency, setCurrency] = useState(() => {
+    const saved = window.localStorage.getItem("currency");
+    return CURRENCIES.includes(saved) ? saved : "RUB";
+  });
 
   const applySearch = () => {
     setAppliedSearch(searchInput.trim());
@@ -67,6 +74,8 @@ function AppProvider({ children }) {
     priceMin,
     priceMax,
     brandIds,
+    rates,
+    currency,
 
     setUser,
     setIsAuthenticated,
@@ -89,13 +98,20 @@ function AppProvider({ children }) {
     setPriceMin,
     setPriceMax,
     setBrandIds,
+    setRates,
+    setCurrency,
     applySearch,
   };
 
   useEffect(() => {
     getUser(setUser, setIsAuthenticated);
     getCategories(setCategories);
+    getRates(setRates);
   }, []);
+
+  useEffect(() => {
+    window.localStorage.setItem("currency", currency);
+  }, [currency]);
 
   useEffect(() => {
     isAuthenticated && getProfile(setProfile);

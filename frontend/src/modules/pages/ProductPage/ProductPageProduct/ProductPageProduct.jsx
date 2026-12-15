@@ -9,11 +9,24 @@ import {
   deleteFavorite,
 } from "./apiProductPageProduct.js";
 import { Link } from "react-router-dom";
+import { useContext } from "react";
+import { AppContext } from "../../../AppProvider/AppProvider";
+import {
+  convertFromRub,
+  formatPrice,
+  formatRub,
+} from "../../../../utils/currency";
 
 function ProductPageProduct({ productPageProduct, setProductPageProduct }) {
+  const { currency, rates } = useContext(AppContext);
   const pluralizedReviews =
     productPageProduct &&
     pluralize(["отзыв", "отзыва", "отзывов"], productPageProduct.review_count);
+  const convertedPrice = convertFromRub(
+    productPageProduct.price,
+    currency,
+    rates,
+  );
 
   return (
     <div className={styles.product_container}>
@@ -31,8 +44,18 @@ function ProductPageProduct({ productPageProduct, setProductPageProduct }) {
                 </Link>
               </h2>
               <h2 className={styles.product_title_price}>
-                {productPageProduct.price} &#8381;
+                {currency === "RUB" || convertedPrice === null
+                  ? formatRub(productPageProduct.price)
+                  : formatPrice(convertedPrice, currency)}
               </h2>
+              {currency !== "RUB" && convertedPrice !== null && (
+                <p className={styles.product_price_note}>
+                  ≈ {formatRub(productPageProduct.price)}
+                  {rates?.updated_at
+                    ? ` · курс ЦБ от ${new Date(rates.updated_at).toLocaleDateString("ru-RU")}`
+                    : ""}
+                </p>
+              )}
             </div>
             <p className={styles.product_description}>
               {productPageProduct.description}

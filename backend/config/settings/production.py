@@ -1,5 +1,6 @@
 import os
 
+from django.core.exceptions import ImproperlyConfigured
 from dotenv import load_dotenv
 
 load_dotenv(".env.production")
@@ -40,6 +41,31 @@ DEFAULT_FROM_EMAIL = os.getenv(
     "DEFAULT_FROM_EMAIL", "noreply@djangostore.ru"
 )
 FRONTEND_URL = os.getenv("FRONTEND_URL", "https://djangostore.ru")
+
+PAYMENTS_MODE = "yookassa_test"
+if os.getenv("PAYMENTS_MODE") not in (None, "", "yookassa_test"):
+    raise ImproperlyConfigured("Production allows only yookassa_test payments mode")
+YOOKASSA_API_URL = os.getenv(
+    "YOOKASSA_API_URL", "https://api.yookassa.ru/v3"
+).rstrip("/")
+if YOOKASSA_API_URL != "https://api.yookassa.ru/v3":
+    raise ImproperlyConfigured("Unsupported YooKassa API URL in production")
+_yookassa_shop_id = os.getenv("YOOKASSA_SHOP_ID", "")
+_yookassa_secret = os.getenv("YOOKASSA_SECRET_KEY", "")
+if not _yookassa_shop_id or _yookassa_shop_id == "mock_shop":
+    raise ImproperlyConfigured("Test YooKassa shop id is required in production")
+if not _yookassa_secret or _yookassa_secret == "mock_secret":
+    raise ImproperlyConfigured("Test YooKassa secret key is required in production")
+if _yookassa_secret.startswith("live_") or not _yookassa_secret.startswith("test_"):
+    raise ImproperlyConfigured("Only test YooKassa keys are allowed in production")
+YOOKASSA_SHOP_ID = _yookassa_shop_id
+YOOKASSA_SECRET_KEY = _yookassa_secret
+YOOKASSA_RETURN_URL = os.getenv(
+    "YOOKASSA_RETURN_URL",
+    f"{FRONTEND_URL.rstrip('/')}/orders/{{token}}",
+)
+if not YOOKASSA_RETURN_URL.startswith("https://"):
+    raise ImproperlyConfigured("YOOKASSA_RETURN_URL must use HTTPS in production")
 
 # Debug toolbar is development-only.
 INSTALLED_APPS = [app for app in INSTALLED_APPS if app != "debug_toolbar"]

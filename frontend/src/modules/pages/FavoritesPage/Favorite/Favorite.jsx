@@ -4,6 +4,13 @@ import favorites_1_icon from "../../../../assets/icons/favorites_1.png";
 import { handleCheckboxFavorite, pluralize } from "./utilsFavorite.js";
 import { addCartProduct, deleteFavorite } from "./apiFavorite.js";
 import { Link } from "react-router-dom";
+import { useContext } from "react";
+import { AppContext } from "../../../AppProvider/AppProvider";
+import {
+  convertFromRub,
+  formatPrice,
+  formatRub,
+} from "../../../../utils/currency";
 
 function Favorite({
   favorite,
@@ -11,9 +18,15 @@ function Favorite({
   selectedFavoritesIds,
   setSelectedFavoritesIds,
 }) {
+  const { currency, rates } = useContext(AppContext);
   const pluralizedReviews =
     favorite &&
     pluralize(["отзыв", "отзыва", "отзывов"], favorite.product.review_count);
+  const convertedPrice = convertFromRub(
+    favorite.product.price,
+    currency,
+    rates,
+  );
 
   return (
     <div className={styles.favorite_container}>
@@ -42,7 +55,11 @@ function Favorite({
                 {favorite.product.name}
               </Link>
             </h2>
-            <h2>{favorite.product.price} &#8381;</h2>
+            <h2>
+              {currency === "RUB" || convertedPrice === null
+                ? formatRub(favorite.product.price)
+                : formatPrice(convertedPrice, currency)}
+            </h2>
           </div>
           <p className={styles.favorite_description}>
             {favorite.product.description}

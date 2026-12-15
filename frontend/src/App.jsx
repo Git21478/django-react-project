@@ -13,6 +13,7 @@ import HomePage from "./modules/pages/HomePage/HomePage";
 import ProtectedRoute from "./ProtectedRoute";
 import AppProvider from "./modules/AppProvider/AppProvider";
 import FavoritesPage from "./modules/pages/FavoritesPage/FavoritesPage";
+import OrderPage from "./modules/pages/OrderPage/OrderPage";
 
 function App() {
   return (
@@ -26,6 +27,7 @@ function App() {
           <Route path="/products/:product_id" element={<ProductPage />} />
           <Route path="/favorites" element={<FavoritesPage />} />
           <Route path="/cart" element={<CartPage />} />
+          <Route path="/orders/:token" element={<OrderPage />} />
           <Route
             path="/profile"
             element={

@@ -11,6 +11,8 @@ urlpatterns = [
     path("admin/", admin.site.urls),
     path("api/", include("users.urls")),
     path("api/", include("products.urls")),
+    path("api/", include("orders.urls")),
+    path("api/", include("integrations.urls")),
     re_path(r"^media/(?P<file_path>.+)$", ProtectedMediaView.as_view()),
     path("api/schema/", SpectacularAPIView.as_view(), name="schema"),
     path(

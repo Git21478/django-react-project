@@ -9,6 +9,16 @@ from products.models import Brand, Cart, CartProduct, Category, Favorite, Produc
 from users.models import User
 
 
+@pytest.fixture(autouse=True)
+def celery_eager(settings):
+    from config.celery import app as celery_app
+
+    settings.CELERY_TASK_ALWAYS_EAGER = True
+    settings.CELERY_TASK_EAGER_PROPAGATES = True
+    celery_app.conf.task_always_eager = True
+    celery_app.conf.task_eager_propagates = True
+
+
 @pytest.fixture
 def user1(db):
     return User.objects.create_user(username="User1", email="User1@mail.ru", password="testpassword123")

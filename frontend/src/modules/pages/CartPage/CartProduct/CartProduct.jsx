@@ -11,6 +11,13 @@ import favorites_1_icon from "../../../../assets/icons/favorites_1.png";
 import delete_icon from "../../../../assets/icons/delete.png";
 import { handleCheckboxCartProduct } from "./utilsCartProduct.js";
 import { Link } from "react-router-dom";
+import { useContext } from "react";
+import { AppContext } from "../../../AppProvider/AppProvider";
+import {
+  convertFromRub,
+  formatPrice,
+  formatRub,
+} from "../../../../utils/currency";
 
 function CartProduct({
   cartProduct,
@@ -18,7 +25,11 @@ function CartProduct({
   selectedCartProductIds,
   setSelectedCartProductIds,
 }) {
+  const { currency, rates } = useContext(AppContext);
   const quantity = useInput(cartProduct.quantity);
+  const lineRub = Number(cartProduct.product.price) * (Number(quantity.value) || 0);
+  const lineConverted = convertFromRub(lineRub, currency, rates);
+  const unitConverted = convertFromRub(cartProduct.product.price, currency, rates);
 
   const changeQuantity = (delta) => {
     const current = Number(quantity.value);
@@ -62,7 +73,12 @@ function CartProduct({
 
         <div className={styles.cart_product_bottom}>
           <div className={styles.cart_product_bottom_price}>
-            <h3>{cartProduct.product.price} &#8381; &nbsp;</h3>
+            <h3>
+              {currency === "RUB" || unitConverted === null
+                ? formatRub(cartProduct.product.price)
+                : formatPrice(unitConverted, currency)}{" "}
+              &nbsp;
+            </h3>
 
             <h3>
               <button onClick={() => changeQuantity(-1)}>-</button>
@@ -79,8 +95,9 @@ function CartProduct({
 
             <h3 className={styles.cart_product_price}>
               &nbsp;{" "}
-              {cartProduct.product.price * (Number(quantity.value) || 0)}{" "}
-              &#8381;
+              {currency === "RUB" || lineConverted === null
+                ? formatRub(lineRub)
+                : formatPrice(lineConverted, currency)}
             </h3>
           </div>
 

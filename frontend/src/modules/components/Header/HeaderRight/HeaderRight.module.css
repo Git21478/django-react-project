@@ -22,6 +22,15 @@
   border-radius: 50%;
 }
 
+.currency_select {
+  margin: 0 8px;
+  padding: 4px 6px;
+  background: #767165;
+  color: white;
+  border: 1px solid white;
+  cursor: pointer;
+}
+
 a {
   text-decoration: none;
   color: white;

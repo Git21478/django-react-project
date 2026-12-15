@@ -23,6 +23,8 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
     restart: unless-stopped
     networks:
       - app-network
@@ -38,6 +40,57 @@ services:
       start_period: 120s
     expose:
       - 8000
+
+  rabbitmq:
+    container_name: rabbitmq-container
+    image: rabbitmq:3.13-alpine
+    hostname: rabbitmq
+    restart: unless-stopped
+    environment:
+      - RABBITMQ_DEFAULT_USER=${RABBITMQ_DEFAULT_USER:?RABBITMQ_DEFAULT_USER is required in production}
+      - RABBITMQ_DEFAULT_PASS=${RABBITMQ_DEFAULT_PASS:?RABBITMQ_DEFAULT_PASS is required in production}
+    networks:
+      - app-network
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD-SHELL", "su-exec rabbitmq rabbitmq-diagnostics -q check_running"]
+      interval: 10s
+      timeout: 10s
+      retries: 12
+      start_period: 60s
+
+  celery-worker:
+    container_name: celery-worker-container
+    build: ./backend
+    command: celery -A config worker -l info -Q default
+    env_file: .env.production
+    depends_on:
+      database:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - app-network
+
+  celery-beat:
+    container_name: celery-beat-container
+    build: ./backend
+    command: celery -A config beat -l info --schedule=/tmp/celerybeat-schedule
+    env_file: .env.production
+    depends_on:
+      database:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - app-network
 
   database:
     container_name: database-container
@@ -131,3 +184,4 @@ volumes:
   static_volume:
   redis_data:
   redisinsight_data:
+  rabbitmq_data:

@@ -4,9 +4,8 @@
 
 ## Stack
 - Python, Django, Django REST Framework, Pytest
-- PostgreSQL, Redis, RabbitMQ, Celery, Docker, Nginx
+- PostgreSQL, Docker, Nginx, Redis, Celery, RabbitMQ
 - HTML, CSS, JavaScript, React
-- Currency rates (CBR) and demo payments (YooKassa test mode / local mock)
 
 ## Quickstart
 ```
